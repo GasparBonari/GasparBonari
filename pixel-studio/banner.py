@@ -32,8 +32,8 @@ LAYOUTS = {
 }
 
 
-def banner(theme, phase, layout="desktop", cursor=True):
-    """The whole banner for one frame, before it is cut."""
+def banner(theme, phase, layout="desktop", cursor=True, card=True):
+    """The whole banner for one frame. card=False leaves off the outline and rounded corners."""
     L = LAYOUTS[layout]
     H = L["h"]
     base, glow, ink, muted, edge, _, accent = D.colors("window", theme)
@@ -65,6 +65,8 @@ def banner(theme, phase, layout="desktop", cursor=True):
         if selected:
             for ux in range(lx, x, 2 * k):
                 d.rectangle((ux, text_y + 9 * k - 1, ux + k - 1, text_y + 9 * k + k // 2), fill=accent)
+    if not card:
+        return image
     d.rounded_rectangle((1, 1, W - 2, H - 2), radius=17, outline=edge, width=1)
     mask = Image.new("L", (W, H))
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, W - 1, H - 1), radius=17, fill=255)

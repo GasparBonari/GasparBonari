@@ -190,11 +190,13 @@ def room(theme, phase, sel, lift, top, L):
     return img
 
 
-def finish(art, theme, scale):
-    """Upscale, round the corners and add the thin outline, like the banner."""
+def finish(art, theme, scale, card=True):
+    """Upscale, round the corners and add the thin outline, like the banner (card=False: upscale only)."""
     edge = colors("window", theme)[4]
     size = (art.width * scale, art.height * scale)
     out = art.resize(size, Image.Resampling.NEAREST)
+    if not card:
+        return out
     mask = Image.new("L", size)
     radius = 17 * scale // 2
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, size[0] - 1, size[1] - 1), radius=radius, fill=255)
@@ -204,9 +206,9 @@ def finish(art, theme, scale):
     return out
 
 
-def render(theme, phase, sel, lift, top, L, scale):
+def render(theme, phase, sel, lift, top, L, scale, card=True):
     """One frame of the room at `scale`, with each screenshot pasted at full resolution."""
-    image = finish(room(theme, phase, sel, lift, top, L), theme, scale)
+    image = finish(room(theme, phase, sel, lift, top, L), theme, scale, card)
     inner_w, inner_h = FRAME_W - 2 * BORDER, FRAME_H - 2 * BORDER + 1
     for cx, (_, _, source, box, letterbox) in zip(painting_spots(), PROJECTS):
         shot = picture(source, box, letterbox, (inner_w * scale, inner_h * scale))

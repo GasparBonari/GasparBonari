@@ -2,7 +2,7 @@
 
 Scripts that draw the README art. They need Python 3 with Pillow. Run them from this folder.
 
-`python3 generate-profile.py` draws the README image, the banner stacked above the room, and writes
+`python3 generate-profile.py` draws the README image, the banner directly above the room in one card, and writes
 `assets/profile-<theme>.webp` and `assets/profile-phone-<theme>.webp` (larger text, for screens up to
 600px wide). It takes a few minutes: the strong WebP compression is slow but makes the files about 4× smaller.
 
