@@ -1,41 +1,14 @@
-<h1 align="left">👋 Hi, I'm Gaspar!</h1>
+<!-- Banner: only the right half moves, so the text and the two menu links are separate pieces beside it.
+     The scene floats right so the menu lines can stack under the title; keep the pieces on one line.
+     Screens up to 600px wide get the -phone pieces, drawn with larger text. -->
+<p><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/banner/title-phone-dark.webp"><source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="assets/banner/title-phone-light.webp"><source media="(prefers-color-scheme: dark)" srcset="assets/banner/title-dark.webp"><source media="(prefers-color-scheme: light)" srcset="assets/banner/title-light.webp"><img src="assets/banner/title-light.webp" align="left" width="50%" alt="Gaspar Bonari, Senior Full-Stack Developer, Remote."></picture><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/banner/scene-phone-dark.webp"><source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="assets/banner/scene-phone-light.webp"><source media="(prefers-color-scheme: dark)" srcset="assets/banner/scene-dark.webp"><source media="(prefers-color-scheme: light)" srcset="assets/banner/scene-light.webp"><img src="assets/banner/scene-light.webp" align="right" width="50%" alt="Pixel art: Gaspar types on a laptop by a rainy window, waves, then glances at a grey cat on the sill as a heart appears."></picture><a href="https://gasparbonari.netlify.app/"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/banner/link-portfolio-phone-dark.webp"><source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="assets/banner/link-portfolio-phone-light.webp"><source media="(prefers-color-scheme: dark)" srcset="assets/banner/link-portfolio-dark.webp"><source media="(prefers-color-scheme: light)" srcset="assets/banner/link-portfolio-light.webp"><img src="assets/banner/link-portfolio-light.webp" align="left" width="50%" alt="Portfolio"></picture></a><a href="https://www.linkedin.com/in/gaspar-bonari/"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/banner/link-linkedin-phone-dark.webp"><source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="assets/banner/link-linkedin-phone-light.webp"><source media="(prefers-color-scheme: dark)" srcset="assets/banner/link-linkedin-dark.webp"><source media="(prefers-color-scheme: light)" srcset="assets/banner/link-linkedin-light.webp"><img src="assets/banner/link-linkedin-light.webp" align="left" width="50%" alt="LinkedIn"></picture></a><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/banner/base-phone-dark.webp"><source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="assets/banner/base-phone-light.webp"><source media="(prefers-color-scheme: dark)" srcset="assets/banner/base-dark.webp"><source media="(prefers-color-scheme: light)" srcset="assets/banner/base-light.webp"><img src="assets/banner/base-light.webp" align="left" width="50%" alt=""></picture></p>
+<br clear="all">
 
-<img align="right" src="https://github.com/GasparBonari/GasparBonari/blob/main/gif2.gif?raw=true" alt="" width="400"/>
-
-<h3 align="left">🧑🏻‍💻 Full Stack Developer</h3>
-
-- 🖥️ Check out [https://gasparbonari.netlify.app/](https://gasparbonari.netlify.app/)
-
-- ⚡ Passionate about **snowboarding 🏂🏻 and front-end development 🖼️**
-
-- 📫 Reach me at **gasparbonari@gmail.com**
-
-<h3>
-    Tech Stack
-    <img src="https://user-images.githubusercontent.com/74038190/212284087-bbe7e430-757e-4901-90bf-4cd2ce3e1852.gif" alt="" width="20">
-</h3>  
-
-![TypeScript](https://img.shields.io/badge/typescript-%23007ACC.svg?style=for-the-badge&logo=typescript&logoColor=white)
-![JavaScript](https://img.shields.io/badge/javascript-%23323330.svg?style=for-the-badge&logo=javascript&logoColor=%23F7DF1E)
-![React](https://img.shields.io/badge/react-%2320232a.svg?style=for-the-badge&logo=react&logoColor=%2361DAFB)
-![Vue.js](https://img.shields.io/badge/vuejs-%2335495e.svg?style=for-the-badge&logo=vuedotjs&logoColor=%234FC08D)
-![Next JS](https://img.shields.io/badge/Next-black?style=for-the-badge&logo=next.js&logoColor=white)
-
-![HTML5](https://img.shields.io/badge/html5-%23E34F26.svg?style=for-the-badge&logo=html5&logoColor=white)
-![CSS3](https://img.shields.io/badge/css3-%231572B6.svg?style=for-the-badge&logo=css3&logoColor=white)
-![TailwindCSS](https://img.shields.io/badge/tailwindcss-%2338B2AC.svg?style=for-the-badge&logo=tailwind-css&logoColor=white)
-![Bootstrap](https://img.shields.io/badge/bootstrap-%238511FA.svg?style=for-the-badge&logo=bootstrap&logoColor=white)
-
-![React Native](https://img.shields.io/badge/react_native-%2320232a.svg?style=for-the-badge&logo=react&logoColor=%2361DAFB)
-![Redux](https://img.shields.io/badge/redux-%23593d88.svg?style=for-the-badge&logo=redux&logoColor=white)
-![Jest](https://img.shields.io/badge/-jest-%23C21325?style=for-the-badge&logo=jest&logoColor=white)
-![cypress](https://img.shields.io/badge/-cypress-%23E5E5E5?style=for-the-badge&logo=cypress&logoColor=058a5e)
-![Threejs](https://img.shields.io/badge/threejs-black?style=for-the-badge&logo=three.js&logoColor=white)
-
-![NodeJS](https://img.shields.io/badge/node.js-6DA55F?style=for-the-badge&logo=node.js&logoColor=white)
-![Express.js](https://img.shields.io/badge/express.js-%23404d59.svg?style=for-the-badge&logo=express&logoColor=%2361DAFB)
-![Python](https://img.shields.io/badge/python-3670A0?style=for-the-badge&logo=python&logoColor=ffdd54)
-![Docker](https://img.shields.io/badge/docker-%230db7ed.svg?style=for-the-badge&logo=docker&logoColor=white)
-![Nginx](https://img.shields.io/badge/nginx-%23009639.svg?style=for-the-badge&logo=nginx&logoColor=white)
-
-<img src="https://user-images.githubusercontent.com/74038190/212284100-561aa473-3905-4a80-b561-0d28506553ee.gif" alt="" width="525"/>
+<!-- One room: the three paintings link to the projects; floated images sit flush so the scene stays whole. -->
+<p>
+  <a href="https://github.com/GasparBonari/A-world-of-my-own"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/room/painting-1-phone-dark.webp"><source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="assets/room/painting-1-phone-light.webp"><source media="(prefers-color-scheme: dark)" srcset="assets/room/painting-1-dark.webp"><source media="(prefers-color-scheme: light)" srcset="assets/room/painting-1-light.webp"><img src="assets/room/painting-1-light.webp" align="left" width="30%" alt="A World of My Own: an explorable 3D pixel-art portfolio. A framed painting of a pixel-art island with a snowy summit, forest and turquoise shallows."></picture></a>
+  <a href="https://github.com/GasparBonari/SURFBIT"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/room/painting-2-phone-dark.webp"><source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="assets/room/painting-2-phone-light.webp"><source media="(prefers-color-scheme: dark)" srcset="assets/room/painting-2-dark.webp"><source media="(prefers-color-scheme: light)" srcset="assets/room/painting-2-light.webp"><img src="assets/room/painting-2-light.webp" align="left" width="40%" alt="SURFBIT: a pixel-art surf shop with an explorable beach town. A framed painting of the beach town plaza in front of the SURFBIT surf shop."></picture></a>
+  <a href="https://github.com/GasparBonari/ExoAstroverse"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/room/painting-3-phone-dark.webp"><source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="assets/room/painting-3-phone-light.webp"><source media="(prefers-color-scheme: dark)" srcset="assets/room/painting-3-dark.webp"><source media="(prefers-color-scheme: light)" srcset="assets/room/painting-3-light.webp"><img src="assets/room/painting-3-light.webp" align="left" width="30%" alt="ExoAstroverse: an interactive 3D solar system with time and camera controls. A framed painting of a 3D planet in space beside an Earth information panel."></picture></a>
+  <picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/room/floor-phone-dark.webp"><source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="assets/room/floor-phone-light.webp"><source media="(prefers-color-scheme: dark)" srcset="assets/room/floor-dark.webp"><source media="(prefers-color-scheme: light)" srcset="assets/room/floor-light.webp"><img src="assets/room/floor-light.webp" align="left" width="100%" alt="The stack, as game cartridges on a shelf below the paintings: JavaScript, TypeScript, Python and HTML/CSS; React, Next.js, Vue.js, React Native, Tailwind and Three.js; Node.js, Express and MongoDB; Jest and Cypress; Docker, Nginx and Git. One at a time a cartridge slides out and shows its name. Below, the room after hours: the cat sleeps on the rainy windowsill, the laptop is closed, and a surfboard, a snowboard, a suitcase and a TV with a game wait across the room."></picture>
+</p>
+<br clear="all">
