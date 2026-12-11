@@ -2,9 +2,13 @@
 
 Scripts that draw the README art. They need Python 3 with Pillow. Run them from this folder.
 
-`python3 generate-profile.py` draws the README image, the banner directly above the room in one card, and writes
-`assets/profile-<theme>.webp` and `assets/profile-phone-<theme>.webp` (larger text, for screens up to
-600px wide). It takes a few minutes: the strong WebP compression is slow but makes the files about 4× smaller.
+`python3 generate-profile.py` draws the README art, the banner directly above the room in one card,
+and cuts it into pieces so each link can be clicked: the top (portfolio), the LinkedIn line, the three
+paintings (their repos) and the shelf and floor. It writes them to `assets/profile/` (with `-phone`
+versions with larger text, for screens up to 600px wide) and rewrites `../readme.md` to lay them back
+together. The cuts and links are in `ROWS` at the top of the script; cuts only cross areas that never
+move, so each animation stays in one piece. It takes about half a minute: the strong WebP compression is slow
+but makes the files about 4× smaller.
 
 The pieces:
 

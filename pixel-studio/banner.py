@@ -1,7 +1,7 @@
 """The banner: name, role and a game-style menu on the left, the Rainy Window scene on the right.
 
 banner(theme, phase, layout) draws one frame; generate-profile.py stacks it above the room.
-The whole README image links to the portfolio, the menu's selected line, so only that line keeps its ↗.
+Each menu line is cut into its own clickable piece of the README, so both lines carry ↗.
 """
 
 import importlib.util
@@ -47,6 +47,7 @@ def banner(theme, phase, layout="desktop", cursor=True, card=True):
     for (rx, ry), text in zip(L["role"], L["role_lines"]):
         pixelfont.draw_scaled(image, text, rx, ry, ink, L["role_scale"])
     # Menu: the first line is selected (cursor, bright, dotted underline); the second is dimmed.
+    # Both are links, so both carry ↗.
     mx, my, line, k = L["menu"]
     icon_px = 16 * max(2, k - 2)
     d = ImageDraw.Draw(image)
@@ -60,8 +61,7 @@ def banner(theme, phase, layout="desktop", cursor=True, card=True):
         image.alpha_composite(icon.resize((icon_px, icon_px), Image.Resampling.NEAREST), (mx + 9 * k + 1, y))
         lx = mx + 9 * k + 1 + icon_px + 4 * k
         x = pixelfont.draw_scaled(image, label, lx, text_y, ink if selected else muted, k)
-        if selected:  # the image links here
-            pixelfont.draw_scaled(image, "↗", x + 4 * k, text_y, accent, k)
+        pixelfont.draw_scaled(image, "↗", x + 4 * k, text_y, accent if selected else muted, k)
         if selected:
             for ux in range(lx, x, 2 * k):
                 d.rectangle((ux, text_y + 9 * k - 1, ux + k - 1, text_y + 9 * k + k // 2), fill=accent)

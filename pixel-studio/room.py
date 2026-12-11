@@ -65,15 +65,15 @@ def painting_spots():
 
 
 def nameplate(img, d, cx, y, title, L):
-    """A brass plate with the title engraved."""
+    """A brass plate with the title engraved, and ↗ because the painting links to the project."""
     if L["text"] == 1:
-        label = title
+        label = title + " ↗"
         tw = pixelfont.width(label) + 10
         px = cx - tw // 2
         d.rectangle((px, y, px + tw - 1, y + 10), fill=BRASS, outline=BRASS_LO)
         pixelfont.draw(img, label, px + 5, y + 2, ENGRAVE)
         return
-    lines = PHONE_TITLES[title]
+    lines = PHONE_TITLES[title][:-1] + [PHONE_TITLES[title][-1] + " ↗"]
     text_w = max(pixelfont.width(line) for line in lines) * 2
     tw = 5 + text_w + 5
     th = 4 + len(lines) * 18 + 1
