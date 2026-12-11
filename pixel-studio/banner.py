@@ -18,17 +18,21 @@ _spec = importlib.util.spec_from_file_location("desktops", HERE / "generate-desk
 D = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(D)
 
-W = 1024                      # 2 screen pixels per art pixel in the scene
+W = 1024
 FRAMES, FRAME_MS = D.FRAME_COUNTS["window"], D.FRAME_MS
 BLINK_MS = 530
 LINKS = (("portfolio", "Portfolio"), ("linkedin", "LinkedIn"))
 
 # On a phone the banner shrinks to about a third, so the role goes on two lines and the menu grows.
 LAYOUTS = {
-    "desktop": {"h": 292, "scene_y": 9, "name": (54, 64), "role": [(56, 119)], "role_scale": 2,
-                "role_lines": ["Senior Full-Stack Developer · Remote"], "menu": (56, 168, 40, 3)},
-    "phone": {"h": 360, "scene_y": 44, "name": (44, 36), "role": [(46, 100), (46, 136)], "role_scale": 4,
-              "role_lines": ["Senior Full-Stack", "Developer · Remote"], "menu": (44, 204, 64, 5)},
+    "desktop": {"h": 292, "scene_top": -10, "scene_cut": 134,
+                "name": (54, 64), "role": [(56, 119)], "role_scale": 2,
+                "role_lines": ["Senior Full-Stack Developer · Remote"],
+                "menu": (56, 168, 40, 3)},
+    "phone": {"h": 360, "scene_top": 3, "scene_cut": 164,
+              "name": (44, 36), "role": [(46, 100), (46, 136)], "role_scale": 4,
+              "role_lines": ["Senior Full-Stack", "Developer · Remote"],
+              "menu": (44, 204, 64, 5)},
 }
 
 
@@ -38,8 +42,19 @@ def banner(theme, phase, layout="desktop", cursor=True, card=True):
     H = L["h"]
     base, glow, ink, muted, edge, _, accent = D.colors("window", theme)
     image = D.backdrop("window", theme, (W, H)).copy().convert("RGBA")
-    art = D.SCENES["window"](theme, phase).resize((444, 272), Image.Resampling.NEAREST)
-    image.alpha_composite(art, (537, L["scene_y"]))
+    art = D.SCENES["window"](theme, phase)
+    # Give the upper window more height to center the scene on the text and links.
+    # The character and cat stay below the window's crossbar in the Portfolio row.
+    window_bar = 53
+    scene_x, scene_width = 523, 472
+    scene_top, scene_cut = L["scene_top"], L["scene_cut"]
+    lower_height = round(scene_width * (art.height - window_bar) / art.width)
+    upper = art.resize((scene_width, scene_cut - scene_top), Image.Resampling.NEAREST,
+                       box=(0, 0, art.width, window_bar))
+    lower = art.resize((scene_width, lower_height), Image.Resampling.NEAREST,
+                       box=(0, window_bar, art.width, art.height))
+    image.alpha_composite(upper, (scene_x, scene_top))
+    image.alpha_composite(lower, (scene_x, scene_cut))
     # Name with a one-block shadow, then the role at the scene's pixel size (or larger on a phone).
     nx, ny = L["name"]
     pixelfont.draw_scaled(image, "Gaspar Bonari", nx, ny + 5, edge, 5, bold=True)

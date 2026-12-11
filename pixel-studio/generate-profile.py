@@ -33,15 +33,17 @@ TITLES = {PORTFOLIO: "Portfolio ↗ gasparbonari.netlify.app", LINKEDIN: "Linked
 # Each piece is (name, right edge, link, alt text). Keep rows tall enough for GitHub's 24px line box.
 FULL_WIDTH = (banner.W, banner.W)
 ROWS = [
-    ((140, 164), [
-        ("top", FULL_WIDTH, None, "Gaspar Bonari, Senior Full-Stack Developer, Remote."),
+    (tuple(banner.LAYOUTS[layout]["scene_cut"] for layout in ("desktop", "phone")), [
+        ("top", FULL_WIDTH, None,
+         "Gaspar Bonari, Senior Full-Stack Developer, Remote. "
+         "Pixel art: Gaspar sits at a laptop by a rainy window, waves, then glances at a grey cat "
+         "on the sill as a heart appears."),
     ]),
     ((204, 262), [
         ("portfolio-left", (50, 38), None, ""),
         ("portfolio", (302, 444), PORTFOLIO, "Portfolio"),
-        ("portfolio-right", FULL_WIDTH, None,
-         "Pixel art: Gaspar types on a laptop by a rainy window, waves, then glances at a grey cat "
-         "on the sill as a heart appears."),
+        # The character, cat and heart play together in this piece.
+        ("portfolio-right", FULL_WIDTH, None, ""),
     ]),
     ((292, 360), [
         ("linkedin-left", (78, 84), None, ""),

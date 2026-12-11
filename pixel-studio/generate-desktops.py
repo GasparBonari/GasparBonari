@@ -178,7 +178,7 @@ def rainy_options():
 
 
 def sill(theme,phase):
-    """Rainy Window: typing on a laptop, a wave, then a look back at the cat."""
+    """Rainy Window: sitting at a laptop, a wave, then a look back at the cat."""
     return rainy_options().option_laptop(theme,phase)
 
 

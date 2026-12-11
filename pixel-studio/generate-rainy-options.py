@@ -512,24 +512,23 @@ def option_laptop(theme, phase):
     mint = rgb("#8cddc6") if theme == "dark" else rgb("#2f7f6c")
     scene = rainy_room(theme, phase, rain=2)
     d = ImageDraw.Draw(scene)
-    # Timeline: type → wave → glance at the cat with a heart → back to typing.
+    # Timeline: sit at the laptop → wave → glance at the cat with a heart.
     cat(d, 50, 63, phase, theme, slow_blink=ease(phase, .66, .76, .04))
 
     ox, oy = 104, 48
     if .30 <= phase < .56:
-        state, frame = "wave", WAVE[min(23, 1 + int((phase - .30) / .26 * 23))]
+        frame = WAVE[min(23, 1 + int((phase - .30) / .26 * 23))]
     elif .56 <= phase < .88:
         turn = 2 if .59 <= phase < .85 else 1
-        state, frame = "glance", turn_head(WAVE[0], turn)
+        frame = turn_head(WAVE[0], turn)
     else:
-        state, frame = "type", WAVE[0]
-    bob = int(state == "type" and cyc(phase, 12) > .6)
-    scene.alpha_composite(frame.crop((0, 0, 48, 38)), (ox, oy + bob))
+        frame = WAVE[0]
+    scene.alpha_composite(frame.crop((0, 0, 48, 38)), (ox, oy))
     if .62 <= phase < .84:
         t = (phase - .62) / .22
         art = HEART_SMALL if t < .08 else HEART
-        hx = ox + (13 if art is HEART else 14)
-        hy = oy - 6 - round(t * 4)
+        hx = ox - (20 if art is HEART else 19)
+        hy = oy + 9 - round(t * 4)
         if not (t > .85 and int(t * 40) % 2):
             paint(d, art, hx, hy, {"K": (110,24,48), "R": (238,72,96), "r": (186,42,70), "W": (255,206,214)})
 
