@@ -2,10 +2,9 @@
 
 Draws the whole card for every frame, cuts it into the pieces in ROWS, and writes each piece to
 assets/profile/<piece>-<theme>.webp and <piece>-phone-<theme>.webp (larger text, for screens up to
-600px wide). Then it writes ../readme.md, which lays the pieces back together with their links.
+600px wide). Then it writes ../README.md, which lays the pieces back together with their links.
 
-The cuts only run through areas that never move, so every animated area stays inside one piece and
-nothing can drift out of step. Pieces that never change are saved as a single frame.
+Animated pieces use the same frame timing. Pieces that never change are saved as a single frame.
 
 Run: python3 generate-profile.py
 """
@@ -30,33 +29,42 @@ TITLES = {PORTFOLIO: "Portfolio ↗ gasparbonari.netlify.app", LINKEDIN: "Linked
           REPO + "A-world-of-my-own": "A World of My Own on GitHub ↗",
           REPO + "SURFBIT": "SURFBIT on GitHub ↗", REPO + "ExoAstroverse": "ExoAstroverse on GitHub ↗"}  # hover tooltips
 
-# Rows of the README, top to bottom. Each row: its bottom edge (screen pixels, desktop and phone),
-# then its pieces as (name, right edge, link, alt text). The image is 1024 wide in both layouts.
-# A row must stay at least ~50px tall (desktop) or ~100px (phone): shorter rows leave a gap under
-# them, because GitHub's text line is 24px tall.
+# Rows of the README from top to bottom. Bottom and right edges are (desktop, phone) pixel pairs.
+# Each piece is (name, right edge, link, alt text). Keep rows tall enough for GitHub's 24px line box.
+FULL_WIDTH = (banner.W, banner.W)
 ROWS = [
+    ((140, 164), [
+        ("top", FULL_WIDTH, None, "Gaspar Bonari, Senior Full-Stack Developer, Remote."),
+    ]),
     ((204, 262), [
-        ("top", 1024, PORTFOLIO,
-         "Gaspar Bonari, Senior Full-Stack Developer, Remote. Portfolio. Pixel art: Gaspar types on a "
-         "laptop by a rainy window, waves, then glances at a grey cat on the sill as a heart appears."),
+        ("portfolio-left", (50, 38), None, ""),
+        ("portfolio", (302, 444), PORTFOLIO, "Portfolio"),
+        ("portfolio-right", FULL_WIDTH, None,
+         "Pixel art: Gaspar types on a laptop by a rainy window, waves, then glances at a grey cat "
+         "on the sill as a heart appears."),
     ]),
-    ((294, 362), [
-        ("linkedin", 512, LINKEDIN, "LinkedIn"),
-        ("side", 1024, PORTFOLIO, ""),
+    ((292, 360), [
+        ("linkedin-left", (78, 84), None, ""),
+        ("linkedin", (290, 424), LINKEDIN, "LinkedIn"),
+        ("linkedin-right", FULL_WIDTH, None, ""),
     ]),
-    ((567, 677), [
-        ("project-1", 344, REPO + "A-world-of-my-own",
+    ((550, 658), [
+        ("wall-left", (44, 44), None, ""),
+        ("project-1", (308, 308), REPO + "A-world-of-my-own",
          "A World of My Own: an explorable 3D pixel-art portfolio. A framed painting of a pixel-art "
          "island with a snowy summit, forest and turquoise shallows."),
-        ("project-2", 680, REPO + "SURFBIT",
+        ("wall-between-1", (380, 380), None, ""),
+        ("project-2", (644, 644), REPO + "SURFBIT",
          "SURFBIT: a pixel-art surf shop with an explorable beach town. A framed painting of the beach "
          "town plaza in front of the SURFBIT surf shop."),
-        ("project-3", 1024, REPO + "ExoAstroverse",
+        ("wall-between-2", (716, 700), None, ""),
+        ("project-3", (980, 996), REPO + "ExoAstroverse",
          "ExoAstroverse: an interactive 3D solar system with time and camera controls. A framed "
          "painting of a 3D planet in space beside its information panels."),
+        ("wall-right", FULL_WIDTH, None, ""),
     ]),
     ((None, None), [
-        ("room", 1024, PORTFOLIO,
+        ("room", FULL_WIDTH, None,
          "The stack, as game cartridges on a shelf below the paintings: JavaScript, TypeScript, Python "
          "and HTML/CSS; React, Next.js, Vue.js, React Native, Tailwind and Three.js; Node.js, Express "
          "and MongoDB; Jest and Cypress; Docker, Nginx and Git. One at a time a cartridge slides out and "
@@ -92,11 +100,13 @@ def frame(theme, layout, i, top, L):
 
 def boxes(layout, height):
     """(name, crop box) for every piece of a layout, row by row."""
+    phone = layout == "phone"
     out, y0 = [], 0
     for bottoms, pieces in ROWS:
-        y1 = bottoms[layout == "phone"] or height
+        y1 = bottoms[phone] or height
         x0 = 0
-        for name, x1, *_ in pieces:
+        for name, right_edges, *_ in pieces:
+            x1 = right_edges[phone]
             out.append((name, (x0, y0, x1, y1)))
             x0 = x1
         y0 = y1
@@ -115,25 +125,34 @@ def save(frames, path):
 
 
 def readme():
-    """The README: the pieces in one paragraph, each row on its own line, each piece a link.
+    """The README: the pieces in one paragraph, with links on the menu and paintings.
 
     GitHub pads left/right-aligned images, and whitespace between images becomes a gap, so the
     pieces are inline, align="top", with no spaces between tags and each row at 99.9% wide."""
-    def piece(name, width, link, alt):
+    def percent(width):
+        # Round down so a row of adjacent images fits without wrapping.
+        return f"{int(width / banner.W * 99.9 * 1000) / 1000:g}%"
+
+    def piece(name, desktop_width, phone_width, link, alt):
         src = f"assets/profile/{name}"
         sources = "".join(
-            f'<source media="{m}(prefers-color-scheme: {t})" srcset="{src}{s}-{t}.webp">'
-            for s, m in (("-phone", "(max-width: 600px) and "), ("", "")) for t in ("dark", "light"))
-        pct = int(width / 1024 * 99.9 * 1000) / 1000          # rounded down, so a row never wraps
-        return (f'<a href="{link}" title="{TITLES[link]}"><picture>{sources}<img src="{src}-light.webp" align="top" '
-                f'width="{pct:g}%" alt="{alt}"></picture></a>')
+            f'<source media="(max-width: 600px) and (prefers-color-scheme: {theme})" '
+            f'srcset="{src}-phone-{theme}.webp" width="{percent(phone_width)}">'
+            for theme in ("dark", "light"))
+        sources += f'<source media="(prefers-color-scheme: dark)" srcset="{src}-dark.webp">'
+        picture = (f'<picture>{sources}<img src="{src}-light.webp" align="top" '
+                   f'width="{percent(desktop_width)}" alt="{alt}"></picture>')
+        if link is None:
+            return picture
+        return f'<a href="{link}" title="{TITLES[link]}">{picture}</a>'
 
     rows = []
     for _, pieces in ROWS:
-        x0, cells = 0, []
-        for name, x1, link, alt in pieces:
-            cells.append(piece(name, x1 - x0, link, alt))
-            x0 = x1
+        desktop_left, phone_left = 0, 0
+        cells = []
+        for name, (desktop_right, phone_right), link, alt in pieces:
+            cells.append(piece(name, desktop_right - desktop_left, phone_right - phone_left, link, alt))
+            desktop_left, phone_left = desktop_right, phone_right
         rows.append("".join(cells))
     return ("<!--\n"
             "  Drawn and written by pixel-studio/generate-profile.py: edit that, not this file.\n"
@@ -156,7 +175,7 @@ def main():
                 moving = save([f.crop(box) for f in frames], path)
                 print(path.name, box, "animated" if moving else "still",
                       f"{path.stat().st_size // 1024} KB", flush=True)
-    (ROOT / "readme.md").write_text(readme())
+    (ROOT / "README.md").write_text(readme())
 
 
 if __name__ == "__main__":
