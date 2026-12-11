@@ -1,16 +1,11 @@
-"""The README's main scene: the Rainy Window room after hours, now with the projects on the wall.
+"""The room: the Rainy Window room after hours, with the projects on the wall.
 
 Three framed paintings (the projects) hang under spotlights. Below them a shelf holds the stack as
-game cartridges, one sliding out at a time with its name. The footer's room sits on the floor.
-
-The room is cut into pieces so each painting can link to its repo:
-  assets/room/painting-<n>-<theme>.webp  three static slices of the top band (30% · 40% · 30%)
-  assets/room/floor-<theme>.webp         the animated rest of the room
-Each also comes as a -phone version with larger text, which the README picks on narrow screens.
-
-Run: python3 generate-room.py
+game cartridges, one sliding out at a time with its name. The after-hours room sits on the floor.
+render(...) draws one frame; generate-profile.py stacks it under the banner.
 """
 
+from functools import lru_cache
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance
@@ -20,7 +15,6 @@ import pixelfont
 import stack_icons as B    # stack icons and groups, for the shelf
 
 HERE = Path(__file__).resolve().parent
-OUTPUT = HERE.parent / "assets" / "room"
 SOURCES = HERE / "sources"
 mix, colors = F.mix, F.colors
 
@@ -33,9 +27,7 @@ PROJECTS = [
     ("ExoAstroverse", "3D solar system", "exoastroverse.webp", (0, 0, 660, 367), True),
 ]
 
-W = 480                         # logical pixels
-HI, LO = 4, 2                   # paintings export at 4× (sharp screenshots), the animated floor at 2×
-CUTS = (0, 144, 336, 480)       # slice edges: 30% · 40% · 30%
+W, MARGIN = 512, 16             # logical pixels; the after-hours strip (480 wide) sits MARGIN in
 FRAMES, FRAME_MS = 192, 90      # three footer loops (64 frames each); the shelf selector walks all 18 tools
 
 # Two layouts. On a phone the room shrinks to about a third, so text there is drawn twice as large:
@@ -68,14 +60,14 @@ def geometry(layout):
 
 
 def painting_spots():
-    """Centre x of each painting: the middle of its slice."""
-    return [(CUTS[i] + CUTS[i + 1]) // 2 for i in range(3)]
+    """Centre x of each painting."""
+    return [W // 2 - 168, W // 2, W // 2 + 168]
 
 
 def nameplate(img, d, cx, y, title, L):
-    """A brass plate with the title engraved and a ↗ to say the painting is a link."""
+    """A brass plate with the title engraved."""
     if L["text"] == 1:
-        label = title + " ↗"
+        label = title
         tw = pixelfont.width(label) + 10
         px = cx - tw // 2
         d.rectangle((px, y, px + tw - 1, y + 10), fill=BRASS, outline=BRASS_LO)
@@ -83,14 +75,13 @@ def nameplate(img, d, cx, y, title, L):
         return
     lines = PHONE_TITLES[title]
     text_w = max(pixelfont.width(line) for line in lines) * 2
-    tw = 3 + text_w + 6 + 10 + 3
+    tw = 5 + text_w + 5
     th = 4 + len(lines) * 18 + 1
     px = cx - tw // 2
     d.rectangle((px, y, px + tw - 1, y + th - 1), fill=BRASS, outline=BRASS_LO)
     for k, line in enumerate(lines):
         lw = pixelfont.width(line) * 2
-        pixelfont.draw_scaled(img, line, px + 3 + (text_w - lw) // 2, y + 4 + k * 18, ENGRAVE, 2)
-    pixelfont.draw_scaled(img, "↗", px + tw - 13, y + th // 2 - 7, ENGRAVE, 2)
+        pixelfont.draw_scaled(img, line, px + 5 + (text_w - lw) // 2, y + 4 + k * 18, ENGRAVE, 2)
 
 
 def wall(theme, L):
@@ -177,12 +168,24 @@ def shelf(img, theme, sel, lift, L):
         pixelfont.draw_scaled(img, label, tx + 4 * k, top + 2 * k, t["page"], k)
 
 
+def floor_strip(theme, phase):
+    """The after-hours strip, widened to W: plain wall at the sides, and the floor carried on."""
+    scene = F.scene(theme, phase)
+    _, glow, *_ = colors("window", theme)
+    strip = Image.new("RGBA", (W, F.H), glow + (255,))
+    strip.alpha_composite(scene, (MARGIN, 0))
+    floor = scene.crop((2, F.FLOOR, 2 + MARGIN, F.H))       # the floor repeats every 18px
+    strip.alpha_composite(floor, (0, F.FLOOR))
+    strip.alpha_composite(scene.crop((480 - 2 - MARGIN, F.FLOOR, 480 - 2, F.H)), (W - MARGIN, F.FLOOR))
+    return strip
+
+
 def room(theme, phase, sel, lift, top, L):
     """The whole room at logical size for one frame."""
     img = top.copy()
     _, glow, *_ = colors("window", theme)
     ImageDraw.Draw(img).rectangle((0, L["top"], W, L["h"]), fill=glow)
-    img.alpha_composite(F.scene(theme, phase), (0, L["footer_y"]))
+    img.alpha_composite(floor_strip(theme, phase), (0, L["footer_y"]))
     shelf(img, theme, sel, lift, L)
     return img
 
@@ -201,18 +204,17 @@ def finish(art, theme, scale):
     return out
 
 
-def paintings(theme, top, L):
-    """The top band at 4×, with each screenshot pasted at full resolution, cut into three slices."""
-    art = top.copy()
-    ImageDraw.Draw(art).rectangle((0, L["top"], W, L["h"]), fill=colors("window", theme)[1])
-    big = finish(art, theme, HI)
+def render(theme, phase, sel, lift, top, L, scale):
+    """One frame of the room at `scale`, with each screenshot pasted at full resolution."""
+    image = finish(room(theme, phase, sel, lift, top, L), theme, scale)
+    inner_w, inner_h = FRAME_W - 2 * BORDER, FRAME_H - 2 * BORDER + 1
     for cx, (_, _, source, box, letterbox) in zip(painting_spots(), PROJECTS):
-        inner_w, inner_h = FRAME_W - 2 * BORDER, FRAME_H - 2 * BORDER + 1
-        shot = picture(source, box, letterbox, (inner_w * HI, inner_h * HI))
-        big.paste(shot, ((cx - FRAME_W // 2 + BORDER) * HI, (FRAME_Y + BORDER) * HI))
-    return [big.crop((CUTS[i] * HI, 0, CUTS[i + 1] * HI, L["top"] * HI)) for i in range(3)]
+        shot = picture(source, box, letterbox, (inner_w * scale, inner_h * scale))
+        image.paste(shot, ((cx - FRAME_W // 2 + BORDER) * scale, (FRAME_Y + BORDER) * scale))
+    return image
 
 
+@lru_cache(maxsize=None)
 def picture(source, box, letterbox, size):
     """The screenshot for a painting: cropped to fill, or fitted on black and brightened."""
     shot = Image.open(SOURCES / source).convert("RGB").crop(box)
@@ -233,26 +235,3 @@ def selector(index):
     end = -(-(sel + 1) * FRAMES // len(TOOLS)) - 1
     lift = 2 if index in (start, end) else 4
     return sel, lift
-
-
-def main():
-    OUTPUT.mkdir(parents=True, exist_ok=True)
-    for layout in LAYOUTS:
-        L = geometry(layout)
-        suffix = "" if layout == "desktop" else "-phone"
-        for theme in ("dark", "light"):
-            top = wall(theme, L)
-            for n, piece in enumerate(paintings(theme, top, L), 1):
-                piece.save(OUTPUT / f"painting-{n}{suffix}-{theme}.webp", quality=90, method=6)
-            frames = []
-            for i in range(FRAMES):
-                sel, lift = selector(i)
-                full = finish(room(theme, (i % 64) / 64, sel, lift, top, L), theme, LO)
-                frames.append(full.crop((0, L["top"] * LO, W * LO, L["h"] * LO)))
-            frames[0].save(OUTPUT / f"floor{suffix}-{theme}.webp", save_all=True, append_images=frames[1:],
-                           duration=FRAME_MS, loop=0, lossless=True, method=5)
-            print(layout, theme)
-
-
-if __name__ == "__main__":
-    main()
