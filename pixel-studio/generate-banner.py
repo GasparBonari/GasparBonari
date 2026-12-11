@@ -1,11 +1,11 @@
 """The README banner: name, role and a game-style link menu on the left, the Rainy Window scene on the right.
 
-Only the right half moves, so the banner is cut into pieces that GitHub can show side by side:
-  assets/banner/title-<theme>.webp           name and role (left, top)
+Only rows 63–201 move, so the banner is cut into rows that GitHub can show stacked:
+  assets/banner/top-<theme>.webp             name, role and the animated scene (full width)
   assets/banner/link-portfolio-<theme>.webp  menu line, with a blinking cursor; links to the portfolio
+  assets/banner/side-1-<theme>.webp          the still scene beside it
   assets/banner/link-linkedin-<theme>.webp   menu line; links to LinkedIn
-  assets/banner/base-<theme>.webp            the empty strip under the menu (left, bottom)
-  assets/banner/scene-<theme>.webp           the animated scene (right half, full height)
+  assets/banner/side-2-<theme>.webp          the still scene beside it
 Each also comes as a -phone version with larger text, which the README picks on narrow screens.
 
 Run: python3 generate-banner.py
@@ -32,16 +32,22 @@ FRAMES, FRAME_MS = D.FRAME_COUNTS["window"], D.FRAME_MS
 BLINK_MS = 530
 LINKS = (("portfolio", "Portfolio"), ("linkedin", "LinkedIn"))
 
-# Two layouts. On a phone the banner shrinks to about a third, so the role goes on two lines at
-# twice the size and the menu grows; the banner gets taller and the scene is centred beside it.
+# Two layouts with the same pieces. Only rows 63–201 animate, so the animated top piece ends at row 204;
+# below it each row holds one menu line (a link) and the still lower part of the scene.
+# On a phone the banner shrinks to about a third, so the role and menu are drawn larger.
+# Every row must stay taller than a line of text (24px on GitHub) at the narrowest screen it serves,
+# or the line shows as a gap: desktop rows ≥ 52px (screens from 601px), phone rows ≥ 100px (from 320px).
 LAYOUTS = {
-    "desktop": {"h": 292, "scene_y": 9, "name": (54, 64), "role": [(56, 119)], "role_scale": 2,
+    "desktop": {"h": 316, "scene_y": 9, "name": (54, 96), "role": [(56, 153)], "role_scale": 2,
                 "role_lines": ["Senior Full-Stack Developer · Remote"],
-                "menu": (56, 168, 40, 3), "rows": (0, 160, 206, 250)},
-    "phone": {"h": 360, "scene_y": 44, "name": (44, 36), "role": [(46, 100), (46, 136)], "role_scale": 4,
+                "menu": (56, 216, 56, 3), "rows": (0, 204, 260)},
+    "phone": {"h": 412, "scene_y": 9, "name": (44, 36), "role": [(46, 100), (46, 136)], "role_scale": 4,
               "role_lines": ["Senior Full-Stack", "Developer · Remote"],
-              "menu": (44, 192, 60, 5), "rows": (0, 184, 248, 310)},
+              "menu": (44, 232, 104, 5), "rows": (0, 204, 308)},
 }
+# (piece, row, left edge, right edge); the README lays them out in this order, row by row.
+PIECES = [("top", 0, 0, W), ("link-portfolio", 1, 0, SPLIT), ("side-1", 1, SPLIT, W),
+          ("link-linkedin", 2, 0, SPLIT), ("side-2", 2, SPLIT, W)]
 
 
 def banner(theme, phase, layout="desktop", cursor=True):
@@ -93,15 +99,17 @@ def main():
         suffix = "" if layout == "desktop" else "-phone"
         rows = L["rows"] + (L["h"],)
         for theme in ("dark", "light"):
-            still = banner(theme, .42, layout)
+            frames = [banner(theme, i / FRAMES, layout) for i in range(FRAMES)]
             blink = banner(theme, .42, layout, cursor=False)
-            left = lambda img, r: img.crop((0, rows[r], SPLIT, rows[r + 1]))
-            left(still, 0).save(OUTPUT / f"title{suffix}-{theme}.webp", lossless=True)
-            save([left(still, 1), left(blink, 1)], OUTPUT / f"link-portfolio{suffix}-{theme}.webp", [BLINK_MS, BLINK_MS])
-            left(still, 2).save(OUTPUT / f"link-linkedin{suffix}-{theme}.webp", lossless=True)
-            left(still, 3).save(OUTPUT / f"base{suffix}-{theme}.webp", lossless=True)
-            scene = [banner(theme, i / FRAMES, layout).crop((SPLIT, 0, W, L["h"])) for i in range(FRAMES)]
-            save(scene, OUTPUT / f"scene{suffix}-{theme}.webp", FRAME_MS)
+            for name, r, x0, x1 in PIECES:
+                box = (x0, rows[r], x1, rows[r + 1])
+                path = OUTPUT / f"{name}{suffix}-{theme}.webp"
+                if name == "top":
+                    save([f.crop(box) for f in frames], path, FRAME_MS)
+                elif name == "link-portfolio":
+                    save([frames[0].crop(box), blink.crop(box)], path, [BLINK_MS, BLINK_MS])
+                else:
+                    frames[0].crop(box).save(path, lossless=True)
             print(layout, theme)
 
 
