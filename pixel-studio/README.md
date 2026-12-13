@@ -12,11 +12,12 @@ moves its link with it. Animated pieces use the same timing. The strong WebP com
 
 The pieces:
 
-- `banner.py` draws the banner: name, role, the two link buttons, the Rainy Window scene and the wall props right of it (a book shelf with a lantern, a hanging plant).
+- `banner.py` draws the banner: name, role and the two link buttons, beside the scene.
+- `header_scene.py` draws the banner's scene: a rainy night window over the city, a wave painting, the desk with a plant, lamp, the cat, a mug, the laptop, Gaspar and a lantern, and a plant and book shelf on the right wall.
 - `room.py` draws the room: the Selected projects heading and paintings (screenshots in `sources/`), the Tech stack heading and its five panels of cartridges, and the floor.
 - `after_hours.py` draws the room after hours, used on the room's floor.
 - `stack_icons.py` holds the 16×16 stack icons, the link icons and the stack groups.
 - `pixelfont.py` is the hand-drawn pixel font used for all text in the art.
-- `generate-desktops.py` draws the banner's backdrop and scene (and, run on its own, the original looping desktops in `desktop-loops/`).
-- `generate-rainy-options.py` holds the banner scene, the character's face and the cat.
+- `generate-desktops.py` draws the banner's backdrop (and, run on its own, the original looping desktops in `desktop-loops/`).
+- `generate-rainy-options.py` holds sprites the scene reuses: the character's face, the cat, the mug, the plant's leaves, the hearts.
 - `generate.py` loads the character sprite, `character-wave.png`.

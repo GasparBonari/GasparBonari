@@ -54,8 +54,10 @@ def rows():
     full = (banner.W, banner.W)
     out = [(pair(lambda layout: banner.LAYOUTS[layout]["scene_cut"]), [
         ("top", full, None,
-         "Gaspar Bonari, Senior Full-Stack Developer, Remote. Pixel art: Gaspar sits at a laptop by a "
-         "rainy window, beside a shelf of books with a glowing lantern under a hanging plant. He waves, then glances at a grey cat on the sill as a heart appears."),
+         "Gaspar Bonari, Senior Full-Stack Developer, Remote. Pixel art: at night Gaspar works at a "
+         "laptop on a wooden desk under a big rainy window over the lit city. Beside him on the desk are a "
+         "plant, a desk lamp, a grey cat, a mug and a lantern; a wave painting hangs on the left, a plant and "
+         "a shelf of books on the right. He waves, then looks at the cat as a heart appears over it."),
     ])]
     # One row per button; a row ends halfway to the next button, the last at the banner's foot.
     for i, (name, label) in enumerate(banner.LINKS):
