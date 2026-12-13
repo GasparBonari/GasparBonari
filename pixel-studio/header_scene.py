@@ -291,13 +291,27 @@ def lamp(d, theme, phase, dy):
     return (77, t - 21), (85, t - 25)
 
 
+MUG = """
+.KKKKKKKK...
+KccccccccK..
+KMLMMMMMmKK.
+KMLMMMMMmK.K
+KMLMMMMMmK.K
+KMLMMMMMmK.K
+KMLMMMMMmKK.
+KMMMMMMMmK..
+.KKKKKKKK...
+"""
+
+
 def mug(d, phase, theme, dy):
+    """A white mug of coffee on the desk, 12×9, still steaming."""
     t = DESK + dy
-    x, y = 128, t - 5
-    d.line((x - 1, t + 2, x + 10, t + 2), fill=mix(WOOD[theme][1], (0, 0, 0), .25))
-    paint(d, O.MUG_ART, x, y, {"K": (70, 36, 30), "c": (92, 58, 40), "M": (226, 222, 212),
-                               "L": (250, 248, 240), "m": (176, 170, 160)})
-    O.steam(d, x + 3, y - 2, phase, (196, 206, 214), height=7)
+    x, y = 127, t - 7
+    d.line((x - 1, t + 2, x + 12, t + 2), fill=mix(WOOD[theme][1], (0, 0, 0), .25))
+    paint(d, MUG, x, y, {"K": (70, 36, 30), "c": (92, 58, 40), "M": (226, 222, 212),
+                         "L": (250, 248, 240), "m": (176, 170, 160)})
+    O.steam(d, x + 4, y - 2, phase, (196, 206, 214), height=7)
 
 
 def radial(light, cx, cy, r, strength):

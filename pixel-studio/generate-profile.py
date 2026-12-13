@@ -88,8 +88,9 @@ def rows():
          "HTML/CSS), frontend (React, Next.js, Vue.js, React Native, Tailwind, Three.js), backend "
          "(Node.js, Express, MongoDB), testing (Jest, Cypress) and devops (Docker, Nginx, Git). One at a "
          "time a cartridge slides out and shows its name. Below, the room after hours: the cat sleeps "
-         "on the rainy windowsill, the laptop is closed, and a surfboard, a snowboard, a suitcase and a "
-         "TV with a game wait across the room."),
+         "on the sill of a rainy night window, the desk lamp lights a stack of books and a mug, and a "
+         "surfboard, a snowboard, a travel picture, a suitcase, a TV with a game and a potted plant wait "
+         "across the room."),
     ]))
     return out
 

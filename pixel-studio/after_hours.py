@@ -1,7 +1,7 @@
-"""The Rainy Window room after hours, drawn as a 480×64 strip; generate-room.py puts it on the floor.
+"""The room after hours, drawn as a 480×64 strip; room.py puts it on the floor of the card.
 
-The laptop is closed, the lamp is off and the cat sleeps on the sill, while the
-surfboard, snowboard, suitcase and a small TV stand for life away from the keyboard.
+The cat sleeps on the sill of a rainy night window, the desk lamp still lights a stack of books and a
+mug, and the surfboard, snowboard, suitcase, a small TV and a plant stand for life away from the keyboard.
 """
 
 import importlib.util
@@ -9,7 +9,9 @@ import math
 from pathlib import Path
 import random
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
+
+import header_scene as S    # the banner's window colours, wood and mug
 
 HERE = Path(__file__).resolve().parent
 _spec = importlib.util.spec_from_file_location("rainy_options", HERE / "generate-rainy-options.py")
@@ -56,34 +58,52 @@ KgggKKKKKKKgggK
 
 
 def room(theme, phase):
+    """Wall, skirting and floor, and the window: night sky over the lit city, rain, a deep sill."""
     base, glow, _, muted, edge, _, accent = colors("window", theme)
-    dusk = rgb("#213647") if theme == "dark" else rgb("#91aec0")
-    lights = rgb("#d8e6e2") if theme == "dark" else rgb("#e3f7f0")
+    n = S.NIGHT[theme]
     image = Image.new("RGBA", (W, H))
     d = ImageDraw.Draw(image)
+    floor = mix(glow, base, .45) if theme == "dark" else mix(glow, edge, .35)
     d.rectangle((0, 0, W, FLOOR), fill=glow)
-    d.rectangle((0, FLOOR, W, H), fill=mix(glow, edge, .35))
-    d.line((0, FLOOR, W, FLOOR), fill=edge)
-    for x in range(6, W, 18):
-        d.line((x, FLOOR + 3, x + 5, FLOOR + 4), fill=mix(glow, edge, .7))
+    d.rectangle((0, FLOOR, W, H), fill=floor)
+    d.rectangle((0, FLOOR - 2, W, FLOOR - 1), fill=mix(glow, edge, .55))       # skirting board
+    d.line((0, FLOOR, W, FLOOR), fill=mix(floor, (0, 0, 0), .3))
+    for x in range(6, W, 18):                                                # floorboards, every 18px
+        d.line((x, FLOOR + 3, x + 5, FLOOR + 3), fill=mix(floor, edge, .6))
 
-    # Window with skyline and rain, like the banner's.
-    d.rectangle((14, 7, 94, 43), fill=mix(base, glow, .57), outline=edge, width=2)
-    d.rectangle((17, 10, 91, 40), fill=dusk)
-    for x, y, w in ((18, 30, 9), (27, 27, 10), (37, 22, 8), (45, 29, 11), (56, 24, 9), (65, 31, 8), (73, 20, 10), (83, 28, 8)):
-        d.rectangle((x, y, min(91, x + w), 40), fill=mix(dusk, base, .54))
-        for i in range(2):
-            if x + 2 + i * 4 <= 89:
-                d.point((x + 2 + i * 4, y + 3), fill=mix(dusk, lights, .35 + .3 * cyc(phase + (x + i) * .03)))
+    frame_lo, frame, frame_hi = n["frame"]
+    d.rectangle((13, 6, 95, 43), fill=frame_lo)
+    d.rectangle((14, 7, 94, 42), fill=frame)
+    d.line((14, 7, 94, 7), fill=frame_hi)
+    gx0, gy0, gx1, gy1 = 17, 10, 91, 39
+    top, bottom = n["sky"]
+    for y in range(gy0, gy1 + 1):
+        d.line((gx0, y, gx1, y), fill=mix(top, bottom, (y - gy0) / (gy1 - gy0)))
+    far, near = n["city"]
+    for i, (x, y, w) in enumerate(((18, 29, 9), (27, 26, 10), (37, 21, 8), (45, 28, 11), (56, 23, 9),
+                                   (65, 30, 8), (73, 19, 10), (83, 27, 8))):
+        d.rectangle((x - 2, y - 3, x + w - 3, gy1), fill=far)
+        d.rectangle((x, y, min(gx1, x + w), gy1), fill=near)
+        for row, wy in enumerate(range(y + 2, gy1 - 1, 3)):
+            for col, wx in enumerate(range(x + 2, min(gx1, x + w) - 1, 3)):
+                seed = (i * 7 + row * 3 + col * 5) % 9
+                if seed < 3 and (seed or cyc(phase * 2 + i * .17) > .4):
+                    d.point((wx, wy), fill=n["lit"])
     for bx, offset, length, speed in RAIN:
-        loc = (phase * speed + offset) % 1
-        x = 19 + (bx + 20 - int(loc * 20)) % 72
-        y = 10 + int(loc * 28)
-        d.line((x, y, max(18, x - 1), min(40, y + length)), fill=mix(dusk, accent, .3 + .3 * math.sin(math.pi * loc)))
-    d.line((54, 10, 54, 40), fill=edge, width=2)
-    d.line((17, 25, 91, 25), fill=edge)
-    d.line((13, 41, 95, 41), fill=accent)
-    d.rectangle((12, 42, 96, 44), fill=mix(glow, edge, .49))
+        p = (phase * speed + offset) % 1
+        x = gx0 + (bx + 20 - int(p * 20)) % (gx1 - gx0)
+        y = gy0 + int(p * (gy1 - gy0 + length)) - length
+        tint = mix(n["rain"], top, .4 - .3 * math.sin(math.pi * p))
+        for k in range(length):
+            if gy0 <= y + k <= gy1 and gx0 <= x - k // 3 <= gx1:
+                d.point((x - k // 3, y + k), fill=tint)
+    for mx in (53,):
+        d.rectangle((mx, gy0, mx + 1, gy1), fill=frame)
+    d.rectangle((gx0, 24, gx1, 25), fill=frame)
+    d.line((gx0, 24, gx1, 24), fill=frame_hi)
+    d.rectangle((10, 43, 98, 45), fill=frame)                                 # the sill the cat sleeps on
+    d.line((10, 43, 98, 43), fill=frame_hi)
+    d.line((11, 46, 97, 46), fill=frame_lo)
     return image, d
 
 
@@ -102,28 +122,34 @@ def sleeping_cat(d, x, y, phase, theme):
 
 
 def desk(d, theme, phase):
-    base, glow, _, _, edge, _, accent = colors("window", theme)
-    top = mix(glow, edge, .69)
-    d.rectangle((118, 40, 226, 42), fill=top)
-    d.line((118, 40, 226, 40), fill=accent)
-    d.rectangle((122, 43, 125, FLOOR - 1), fill=edge)
-    d.rectangle((219, 43, 222, FLOOR - 1), fill=edge)
-    # Lamp switched off.
-    metal = {"m": (92, 98, 112), "M": (132, 140, 156), "s": (60, 64, 76)} if theme == "dark" else \
-            {"m": (126, 134, 150), "M": (170, 178, 192), "s": (96, 104, 120)}
-    paint(d, O.LAMP_BASE, 124, 37, metal | {"K": K})
-    d.line((128, 37, 125, 28), fill=K, width=3)
-    d.line((128, 37, 125, 28), fill=metal["m"])
-    d.line((126, 27, 135, 21), fill=K, width=3)
-    d.line((126, 27, 135, 21), fill=metal["M"])
-    paint(d, O.LAMP_SHADE, 133, 19, {"K": K, "y": (186, 142, 66), "Y": (214, 176, 100), "s": (146, 104, 46), "b": (92, 80, 70)})
-    # Closed laptop with a breathing sleep light.
-    lid = O.laptop_palette(theme)
-    d.rectangle((150, 37, 182, 39), fill=lid["m"])
-    d.line((150, 37, 182, 37), fill=lid["H"])
-    d.line((150, 39, 182, 39), fill=lid["O"])
-    d.point((166, 39), fill=mix(lid["O"], (140, 255, 210), cyc(phase, 2)))
-    paint(d, O.MUG_ART, 196, 33, {"K": (70, 36, 30), "c": (92, 58, 40), "M": O.MUG, "L": O.MUG_L, "m": O.MUG_D})
+    """The wooden desk: the lamp still on, a stack of books and a mug. Returns the lamp's opening."""
+    wood, wood_hi, wood_lo, wood_dk = S.WOOD[theme]
+    d.rectangle((118, 40, 226, 41), fill=wood_hi)
+    d.line((118, 40, 226, 40), fill=mix(wood_hi, (255, 255, 255), .2))
+    d.rectangle((117, 42, 227, 44), fill=wood)
+    d.line((117, 44, 227, 44), fill=wood_lo)
+    for x in (121, 220):
+        d.rectangle((x, 45, x + 3, FLOOR - 1), fill=wood_lo)
+        d.line((x, 45, x, FLOOR - 1), fill=wood)
+    # A black lamp, its shade tipped down over the books.
+    k, k_hi = (34, 34, 44), (84, 86, 104)
+    d.rectangle((124, 38, 133, 39), fill=k)
+    d.line((125, 38, 132, 38), fill=k_hi)
+    d.line((128, 38, 126, 27), fill=k, width=2)
+    d.line((126, 27, 137, 19), fill=k, width=2)
+    d.line((127, 37, 125, 28), fill=k_hi)
+    d.polygon(((134, 18), (139, 15), (145, 17), (150, 23), (143, 26)), fill=k)
+    d.line(((135, 17), (139, 15), (144, 17)), fill=k_hi)
+    bulb = mix((255, 214, 120), (255, 244, 200), cyc(phase, 3))
+    d.line((143, 26, 150, 23), fill=bulb, width=2)
+    # Three books, stacked crooked.
+    for x0, x1, y, color in ((150, 172, 37, (60, 96, 150)), (152, 170, 34, (64, 128, 104)),
+                             (149, 168, 31, (176, 76, 70))):
+        d.rectangle((x0, y, x1, y + 2), fill=color)
+        d.line((x0, y, x1, y), fill=mix(color, (255, 255, 255), .3))
+        d.line((x1 - 1, y + 1, x1, y + 1), fill=(236, 228, 206))           # pages
+    paint(d, S.MUG, 196, 32, {"K": (70, 36, 30), "c": (92, 58, 40), "M": O.MUG, "L": O.MUG_L, "m": O.MUG_D})
+    return (143, 26), (150, 23)
 
 
 def chair(d):
@@ -239,7 +265,10 @@ def boards(image, d, theme):
 def poster(d, theme):
     """Small framed travel poster above the suitcase: sun, snowy peak and sea."""
     ox = 337
-    d.rectangle((ox, 10, ox + 26, 28), fill=(236, 228, 210), outline=K)
+    wood, wood_hi, wood_lo, _ = S.WOOD[theme]
+    d.rectangle((ox - 1, 9, ox + 27, 29), fill=wood_lo)
+    d.rectangle((ox, 10, ox + 26, 28), fill=wood)
+    d.line((ox, 10, ox + 26, 10), fill=wood_hi)
     d.rectangle((ox + 2, 12, ox + 24, 26), fill=(250, 214, 168))
     d.ellipse((ox + 16, 13, ox + 21, 18), fill=(244, 150, 90))
     d.polygon(((ox + 2, 23), (ox + 10, 15), (ox + 18, 23)), fill=(96, 112, 150))
@@ -284,8 +313,9 @@ def tv(image, d, theme, phase):
         d.line((x, FLOOR - 1, x, FLOOR), fill=K)
 
     # CRT: rounded body, bezel, side grille and knobs, rabbit ears.
-    d.line((414, 22, 407, 14), fill=K)
-    d.line((416, 22, 423, 13), fill=K)
+    antenna = (118, 122, 138)
+    d.line((414, 22, 407, 14), fill=antenna)
+    d.line((416, 22, 423, 13), fill=antenna)
     d.point((406, 13), fill=(150, 156, 170))
     d.point((424, 12), fill=(150, 156, 170))
     d.rounded_rectangle((392, 21, 438, 45), radius=3, fill=(88, 84, 100), outline=K)
@@ -331,15 +361,6 @@ def tv(image, d, theme, phase):
     d.ellipse((431, 39, 434, 42), fill=(58, 56, 70), outline=K)
     d.point((436, 43), fill=mix((80, 30, 30), (255, 80, 80), .6 + .4 * cyc(phase, 4)))
 
-    if theme == "dark":  # screen glow on the floor
-        glowc = (120, 170, 255)
-        for x in range(388, 444):
-            for y in (FLOOR + 1, FLOOR + 2, FLOOR + 3):
-                r, g, b, a = image.getpixel((x, y))
-                k = .2 * (1 - abs(x - 411) / 30) * (1 - (y - FLOOR - 1) * .3)
-                if k > 0:
-                    image.putpixel((x, y), mix((r, g, b), glowc, k) + (a,))
-
     # Gamepad on the floor, cable running back to the console.
     cord = (36, 36, 48)
     d.line((449, FLOOR - 1, 455, FLOOR - 1), fill=cord)
@@ -350,13 +371,62 @@ def tv(image, d, theme, phase):
                                           "R": (232, 90, 90), "G": (90, 190, 110)})
 
 
+def plant_stand(d, theme, x):
+    """A potted plant with broad leaves on a little wooden stand, at the far right."""
+    wood, wood_hi, wood_lo, _ = S.WOOD[theme]
+    top = FLOOR - 14
+    d.rectangle((x, top, x + 13, top + 1), fill=wood_hi)
+    d.rectangle((x, top + 2, x + 13, top + 2), fill=wood_lo)
+    for lx in (x + 1, x + 11):
+        d.rectangle((lx, top + 3, lx + 1, FLOOR - 1), fill=wood_lo)
+    d.line((x + 2, top + 9, x + 11, top + 9), fill=wood_lo)
+    front = {"g": (66, 146, 90), "G": (132, 204, 124), "d": (30, 78, 54)}
+    back = {"g": (44, 104, 70), "G": (70, 142, 92), "d": (24, 60, 44)}
+    stem = (46, 104, 64)
+    leaves = [((x - 3, top - 20), O.LEAF_FLIP, back), ((x + 10, top - 22), O.LEAF, back),
+              ((x + 3, top - 27), O.LEAF_SMALL, back), ((x - 4, top - 13), O.LEAF_FLIP, front),
+              ((x + 11, top - 14), O.LEAF, front), ((x + 1, top - 22), O.LEAF_FLIP, front),
+              ((x + 7, top - 20), O.LEAF, front), ((x + 4, top - 14), O.LEAF_DROOP, front)]
+    for (lx, ly), art, pal in leaves:
+        d.line(((x + 6, top - 8), (lx + 3, ly + 4)), fill=stem)
+    for (lx, ly), art, pal in leaves:
+        paint(d, art, lx, ly, pal)
+    paint(d, O.POT, x + 1, top - 8, {"K": (70, 36, 30), "o": (58, 40, 32), "R": (236, 140, 96),
+                                     "r": (180, 90, 62), "T": (200, 104, 70), "t": (156, 74, 52)})
+
+
 def scene(theme, phase):
+    dark = theme == "dark"
     image, d = room(theme, phase)
     sleeping_cat(d, 34, 32, phase, theme)
-    desk(d, theme, phase)
+    a, b = desk(d, theme, phase)
     chair(d)
-    poster(d, theme)
-    boards(image, d, theme)
-    suitcase(d)
-    tv(image, d, theme, phase)
-    return image
+    # The right side, moved left as one group to leave room for the plant at the end.
+    group = Image.new("RGBA", (W, H))
+    gd = ImageDraw.Draw(group)
+    boards(group, gd, theme)
+    poster(gd, theme)
+    suitcase(gd)
+    tv(group, gd, theme, phase)
+    image.alpha_composite(group, (-16, 0))
+    plant_stand(d, theme, 462)
+
+    # Light, screen-blended: the lamp's cone and pool on the desk, the TV's glow on the floor.
+    light = Image.new("RGB", image.size)
+    ld = ImageDraw.Draw(light)
+    strength = (.42 if dark else .18) * (.88 + .12 * cyc(phase, 3))
+    tone = lambda k: tuple(round(c * strength * k) for c in S.WARM)
+    for grow, k in ((6, .25), (3, .4), (0, .6)):
+        ld.polygon(((a[0] - grow // 2, a[1]), (b[0] + grow // 2, b[1] - grow // 3),
+                    (176 + grow, 40), (138 - grow, 40)), fill=tone(k))
+    ld.ellipse((134, 37, 182, 43), fill=tone(.9))
+    if dark:
+        S.radial(light, 395, FLOOR + 1, 22, .2)
+        px = light.load()
+        for x in range(368, 424):                       # cool, not warm: tint the TV's pool blue
+            for y in range(FLOOR - 4, H):
+                r, g, bl = px[x, y]
+                px[x, y] = (r // 3, round(g * .7), round(r * .9))
+    lit = ImageChops.screen(image.convert("RGB"), light)
+    lit.putalpha(image.getchannel("A"))
+    return lit

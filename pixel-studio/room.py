@@ -36,8 +36,8 @@ FRAMES, FRAME_MS = 192, 90      # three footer loops (64 frames each); the selec
 # `projects` is where the clickable paintings start: the heading row above them has to stay taller
 # than GitHub's 24px line box at the narrowest width each layout is shown at.
 LAYOUTS = {
-    "desktop": {"text": 1, "descriptions": True, "heading": 8, "projects": 22},
-    "phone": {"text": 2, "descriptions": False, "heading": 10, "projects": 34},
+    "desktop": {"text": 1, "descriptions": True, "heading": 16, "projects": 30},
+    "phone": {"text": 2, "descriptions": False, "heading": 18, "projects": 42},
 }
 PHONE_TITLES = {"A World of My Own": ["A World", "of My Own"], "SURFBIT": ["SURFBIT"],
                 "ExoAstroverse": ["Exo", "Astroverse"]}
@@ -103,18 +103,18 @@ def geometry(layout):
     """Derived positions for a layout, top to bottom, and the full height."""
     L = dict(LAYOUTS[layout])
     k = L["text"]
-    L["frame_y"] = L["projects"] + 12                       # the picture lamp hangs above the frame
+    L["frame_y"] = L["projects"] + 14                       # the picture lamp hangs above the frame
     L["plate_y"] = L["frame_y"] + FRAME_H + 6
     plate_h = max(nameplate_size(title, k)[1] for title, *_ in PROJECTS)
     bottom = L["plate_y"] + plate_h + (13 if L["descriptions"] else 0)
     L["projects_end"] = bottom + 5                          # where the clickable paintings stop
-    L["stack_heading"] = L["projects_end"] + 6
+    L["stack_heading"] = L["projects_end"] + 18             # a clear gap between the sections
     L["top"] = L["stack_heading"] - 2                       # everything from here down is redrawn each frame
-    L["panel_y"] = L["stack_heading"] + 7 * k + 9
+    L["panel_y"] = L["stack_heading"] + 7 * k + 12
     L["cart_y"] = L["panel_y"] + 21
     L["plank_y"] = L["cart_y"] + 28
     L["tip_y"] = L["panel_y"] + PANEL_H + 4
-    L["footer_y"] = L["tip_y"] + 11 * k + 6
+    L["footer_y"] = L["tip_y"] + 11 * k + 16
     L["h"] = L["footer_y"] + F.H
     return L
 
@@ -310,9 +310,11 @@ def floor_strip(theme, phase):
     _, glow, *_ = colors("window", theme)
     strip = Image.new("RGBA", (W, F.H), glow + (255,))
     strip.alpha_composite(scene, (MARGIN, 0))
-    floor = scene.crop((2, F.FLOOR, 2 + MARGIN, F.H))       # the floor repeats every 18px
-    strip.alpha_composite(floor, (0, F.FLOOR))
-    strip.alpha_composite(scene.crop((480 - 2 - MARGIN, F.FLOOR, 480 - 2, F.H)), (W - MARGIN, F.FLOOR))
+    top = F.FLOOR - 2                                       # the skirting board, then the floor
+    floor = scene.crop((2, top, 2 + MARGIN, F.H))           # the floor repeats every 18px
+    strip.alpha_composite(floor, (0, top))
+    # The right end carries the boards on from x 480; x 12 is the same spot in the pattern, clear of the plant.
+    strip.alpha_composite(scene.crop((480 % 18, top, 480 % 18 + MARGIN, F.H)), (W - MARGIN, top))
     return strip
 
 
