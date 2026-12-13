@@ -1,8 +1,9 @@
 """The room: the Rainy Window room after hours, with the projects on the wall.
 
-Three framed paintings (the projects) hang under spotlights. Below them a shelf holds the stack as
-game cartridges, one sliding out at a time with its name. The after-hours room sits on the floor.
-render(...) draws one frame; generate-profile.py stacks it under the banner.
+A "Selected projects" heading over three framed paintings (the projects) under picture lamps. Below
+them a "Tech stack" heading over five panels, one per group, holding the stack as game cartridges;
+one at a time a cartridge slides out and its name pops up under the panel. The after-hours room
+sits on the floor. render(...) draws one frame; generate-profile.py stacks it under the banner.
 """
 
 from functools import lru_cache
@@ -12,7 +13,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageEnhance
 
 import after_hours as F    # the room after hours, for the floor
 import pixelfont
-import stack_icons as B    # stack icons and groups, for the shelf
+import stack_icons as B    # stack icons and groups, for the panels
 
 HERE = Path(__file__).resolve().parent
 SOURCES = HERE / "sources"
@@ -28,33 +29,92 @@ PROJECTS = [
 ]
 
 W, MARGIN = 512, 16             # logical pixels; the after-hours strip (480 wide) sits MARGIN in
-FRAMES, FRAME_MS = 192, 90      # three footer loops (64 frames each); the shelf selector walks all 18 tools
+FRAMES, FRAME_MS = 192, 90      # three footer loops (64 frames each); the selector walks all 18 tools
 
 # Two layouts. On a phone the room shrinks to about a third, so text there is drawn twice as large:
-# nameplates on up to two lines, the cartridge's name label, and no description lines.
+# headings, nameplates on up to two lines and the cartridge's name label, and no description lines.
+# `projects` is where the clickable paintings start: the heading row above them has to stay taller
+# than GitHub's 24px line box at the narrowest width each layout is shown at.
 LAYOUTS = {
-    "desktop": {"top": 136, "cart_y": 156, "footer_gap": 30, "text": 1, "descriptions": True},
-    "phone": {"top": 158, "cart_y": 188, "footer_gap": 36, "text": 2, "descriptions": False},
+    "desktop": {"text": 1, "descriptions": True, "heading": 8, "projects": 22},
+    "phone": {"text": 2, "descriptions": False, "heading": 10, "projects": 34},
 }
 PHONE_TITLES = {"A World of My Own": ["A World", "of My Own"], "SURFBIT": ["SURFBIT"],
                 "ExoAstroverse": ["Exo", "Astroverse"]}
 
 FRAME_W, FRAME_H, BORDER = 132, 87, 6   # painting frames; the inner picture is 120×75 (16:10)
-FRAME_Y = 16
 WOOD = {"dark": ((122, 86, 58), (160, 118, 80), (78, 52, 36)),
         "light": ((150, 106, 70), (188, 144, 102), (104, 70, 46))}
-BRASS, BRASS_LO, ENGRAVE = (214, 176, 96), (150, 112, 52), (64, 42, 20)
+BRASS, BRASS_HI, BRASS_LO, ENGRAVE = (222, 184, 102), (246, 214, 140), (150, 112, 52), (64, 42, 20)
+SHADE, BULB = (58, 64, 78), (255, 232, 178)
 CART = [(92, 104, 120), (64, 118, 126), (104, 86, 134), (140, 96, 76), (76, 116, 88)]
-SHORT = ["languages", "frontend", "backend", "testing", "devops"]
+SHORT = ["LANGUAGES", "FRONTEND", "BACKEND", "TESTING", "DEVOPS"]
 TOOLS = [(g, name, make) for g, (_, tools) in enumerate(g for row in B.GROUPS for g in row)
          for name, make in tools]
+CART_W, CART_GAP, PANEL_GAP, PANEL_MIN = 22, 2, 4, 64
+PANEL_H = 54                    # header 15, then the cartridges standing on a ledge
+
+# Small icons beside the headings and panel captions, drawn in the accent colour.
+ICONS = {
+    "gamepad": ["..#######..", ".#.......#.", "#..#...#..#", "#.###.#.#.#",
+                "#..#...#..#", "#..#####..#", ".##.....##."],
+    "monitor": ["#########", "#.......#", "#.......#", "#.......#", "#########", "...###...", "..#####.."],
+    "database": [".#####.", "#.....#", ".#####.", "#.....#", ".#####.", "#.....#", ".#####."],
+    "flask": [".#####.", "..#.#..", "..#.#..", ".#...#.", "#.....#", "#.###.#", ".#####."],
+    "gear": ["..#.#..", ".#####.", "##...##", ".#...#.", "##...##", ".#####.", "..#.#.."],
+}
+GROUP_ICONS = ["code", "monitor", "database", "flask", "gear"]
+
+
+def icon(name, color, scale=1):
+    """A heading icon. "code" is </> in the font, "code-box" the same inside a frame."""
+    if name.startswith("code"):
+        boxed = name == "code-box"
+        pad = 2 if boxed else 0
+        img = Image.new("RGBA", (pixelfont.width("</>") + 2 * pad, 7 + 2 * pad))
+        pixelfont.draw(img, "</>", pad, pad, color)
+        if boxed:
+            ImageDraw.Draw(img).rectangle((0, 0, img.width - 1, img.height - 1), outline=color)
+            img.putpixel((0, 0), (0, 0, 0, 0))
+            img.putpixel((img.width - 1, 0), (0, 0, 0, 0))
+            img.putpixel((0, img.height - 1), (0, 0, 0, 0))
+            img.putpixel((img.width - 1, img.height - 1), (0, 0, 0, 0))
+    else:
+        rows = ICONS[name]
+        img = Image.new("RGBA", (len(rows[0]), len(rows)))
+        for y, row in enumerate(rows):
+            for x, cell in enumerate(row):
+                if cell == "#":
+                    img.putpixel((x, y), tuple(color[:3]) + (255,))
+    return img.resize((img.width * scale, img.height * scale), Image.Resampling.NEAREST)
+
+
+def nameplate_size(title, k):
+    """(width, height) of a painting's nameplate."""
+    if k == 1:
+        label = title + " ↗"
+        return pixelfont.width(label) + len(label) + 20, 17     # bold text, room for the rivets
+    lines = PHONE_TITLES[title]
+    lines = lines[:-1] + [lines[-1] + " ↗"]
+    return 9 + max(pixelfont.width(line) for line in lines) * 2 + 9, 6 + len(lines) * 18 + 3
 
 
 def geometry(layout):
-    """Derived positions for a layout: cartridge tops, the plank, the floor and the full height."""
+    """Derived positions for a layout, top to bottom, and the full height."""
     L = dict(LAYOUTS[layout])
+    k = L["text"]
+    L["frame_y"] = L["projects"] + 12                       # the picture lamp hangs above the frame
+    L["plate_y"] = L["frame_y"] + FRAME_H + 6
+    plate_h = max(nameplate_size(title, k)[1] for title, *_ in PROJECTS)
+    bottom = L["plate_y"] + plate_h + (13 if L["descriptions"] else 0)
+    L["projects_end"] = bottom + 5                          # where the clickable paintings stop
+    L["stack_heading"] = L["projects_end"] + 6
+    L["top"] = L["stack_heading"] - 2                       # everything from here down is redrawn each frame
+    L["panel_y"] = L["stack_heading"] + 7 * k + 9
+    L["cart_y"] = L["panel_y"] + 21
     L["plank_y"] = L["cart_y"] + 28
-    L["footer_y"] = L["plank_y"] + L["footer_gap"]
+    L["tip_y"] = L["panel_y"] + PANEL_H + 4
+    L["footer_y"] = L["tip_y"] + 11 * k + 6
     L["h"] = L["footer_y"] + F.H
     return L
 
@@ -64,107 +124,183 @@ def painting_spots():
     return [W // 2 - 168, W // 2, W // 2 + 168]
 
 
-def nameplate(img, d, cx, y, title, L):
-    """A brass plate with the title engraved, and ↗ because the painting links to the project."""
-    if L["text"] == 1:
+def painting_extents(L):
+    """(left, right) of each painting with its nameplate and description, for the clickable pieces."""
+    out = []
+    for cx, (title, line, *_rest) in zip(painting_spots(), PROJECTS):
+        half = max(FRAME_W, nameplate_size(title, L["text"])[0] + 2,
+                   pixelfont.width(line) if L["descriptions"] else 0) // 2 + 1
+        out.append((cx - half, cx + half))
+    return out
+
+
+def heading(img, text, icon_name, y, k, theme):
+    """A section heading: icon and spaced caps in the middle, a thin rule out to each side."""
+    _, glow, ink, _, edge, _, accent = colors("window", theme)
+    mark = icon(icon_name, accent, k)
+    gap = 5 * k
+    total = mark.width + gap + pixelfont.spaced_width(text, k, 2)
+    x = (W - total) // 2
+    img.alpha_composite(mark, (x, y + (7 * k - mark.height) // 2))
+    end = pixelfont.draw_spaced(img, text, x + mark.width + gap, y, ink, k, 2)
+    d = ImageDraw.Draw(img)
+    rule = mix(glow, edge, .9)
+    mid = y + 7 * k // 2
+    d.line((24, mid, x - 8 * k, mid), fill=rule)
+    d.line((end + 8 * k, mid, W - 25, mid), fill=rule)
+
+
+def nameplate(img, d, cx, y, title, L, theme):
+    """A brass plate with the title engraved, and ↗ because the painting links to the project:
+    rounded corners, a bevel (light along the top, dark along the bottom), a rivet in each corner."""
+    k = L["text"]
+    tw, th = nameplate_size(title, k)
+    px = cx - tw // 2
+    x1, y1 = px + tw - 1, y + th - 1
+    _, glow, *_ = colors("window", theme)
+    rim = mix(BRASS_LO, (0, 0, 0), .25)
+    d.rectangle((px + 2, y1 + 1, x1 - 1, y1 + 2), fill=mix(glow, (0, 0, 0), .35))      # drop shadow
+    d.rectangle((px + 1, y, x1 - 1, y1), fill=rim)                                   # rim, corners cut
+    d.rectangle((px, y + 1, x1, y1 - 1), fill=rim)
+    d.rectangle((px + 1, y + 1, x1 - 1, y1 - 1), fill=BRASS_LO)                     # bevel
+    d.rectangle((px + 1, y + 1, x1 - 2, y1 - 2), fill=BRASS_HI)
+    d.rectangle((px + 2, y + 2, x1 - 2, y1 - 2), fill=BRASS)
+    d.line((px + 2, y1 - 2, x1 - 2, y1 - 2), fill=mix(BRASS, BRASS_LO, .5))
+    for rx, ry in ((px + 3, y + 3), (x1 - 3, y + 3), (px + 3, y1 - 3), (x1 - 3, y1 - 3)):
+        d.point((rx, ry), fill=BRASS_LO)
+        d.point((rx - 1, ry - 1), fill=BRASS_HI)
+    if k == 1:
         label = title + " ↗"
-        tw = pixelfont.width(label) + 10
-        px = cx - tw // 2
-        d.rectangle((px, y, px + tw - 1, y + 10), fill=BRASS, outline=BRASS_LO)
-        pixelfont.draw(img, label, px + 5, y + 2, ENGRAVE)
+        lw = pixelfont.width(label) + len(label)
+        pixelfont.draw_scaled(img, label, cx - lw // 2, y + 5, ENGRAVE, 1, bold=True)
         return
     lines = PHONE_TITLES[title][:-1] + [PHONE_TITLES[title][-1] + " ↗"]
-    text_w = max(pixelfont.width(line) for line in lines) * 2
-    tw = 5 + text_w + 5
-    th = 4 + len(lines) * 18 + 1
-    px = cx - tw // 2
-    d.rectangle((px, y, px + tw - 1, y + th - 1), fill=BRASS, outline=BRASS_LO)
-    for k, line in enumerate(lines):
+    for i, line in enumerate(lines):
         lw = pixelfont.width(line) * 2
-        pixelfont.draw_scaled(img, line, px + 5 + (text_w - lw) // 2, y + 4 + k * 18, ENGRAVE, 2)
+        pixelfont.draw_scaled(img, line, cx - lw // 2, y + 6 + i * 18, ENGRAVE, 2)
+
+
+def lamp_glow(light, cx, top, strength, rows=56):
+    """The warm pool under a picture lamp, widening as it falls and fading to the sides and the foot."""
+    px = light.load()
+    for k in range(rows):
+        spread = 5 + k * 1.6
+        fall = 1 - k / rows
+        for x in range(int(cx - spread), int(cx + spread) + 1):
+            side = 1 - abs(x - cx) / spread
+            level = int(strength * fall * min(1, side * 2.5))
+            if level > 0 and 0 <= x < light.width:
+                px[x, top + k] = (level, round(level * .8), round(level * .5))
 
 
 def wall(theme, L):
-    """The static top band: ceiling rail, spotlights, framed paintings and brass nameplates."""
+    """The static top: the projects heading, picture lamps, framed paintings and their nameplates."""
     _, glow, _, muted, edge, _, _ = colors("window", theme)
     wood, wood_hi, wood_lo = WOOD[theme]
     img = Image.new("RGBA", (W, L["h"]), glow + (255,))
     d = ImageDraw.Draw(img)
-    d.rectangle((0, 0, W, 2), fill=mix(glow, edge, .7))  # ceiling rail
+    heading(img, "SELECTED PROJECTS", "gamepad", L["heading"], L["text"], theme)
     light = Image.new("RGB", img.size)
-    ld = ImageDraw.Draw(light)
+    fy = L["frame_y"]
     for cx, (title, line, *_rest) in zip(painting_spots(), PROJECTS):
-        # Spotlight on the rail and the warm pool it throws onto the painting.
-        d.rectangle((cx - 1, 3, cx + 1, 4), fill=mix(glow, edge, .8))
-        d.rectangle((cx - 4, 5, cx + 4, 7), fill=(58, 64, 78))
-        d.line((cx - 2, 8, cx + 2, 8), fill=(255, 232, 178))
-        for k in range(48):
-            spread = 4 + k * 1.7
-            level = max(0, int((38 if theme == "dark" else 22) * (1 - k / 48)))
-            ld.line((cx - spread, 9 + k, cx + spread, 9 + k), fill=(level, round(level * .8), round(level * .5)))
+        # A picture lamp: a little mount, a hood, the bulb line and the warm pool it throws down.
+        ly = fy - 10
+        d.rectangle((cx - 1, ly, cx + 1, ly + 1), fill=mix(SHADE, edge, .5))
+        d.polygon(((cx - 3, ly + 2), (cx + 3, ly + 2), (cx + 6, ly + 5), (cx - 6, ly + 5)), fill=SHADE)
+        d.line((cx - 2, ly + 2, cx + 2, ly + 2), fill=mix(SHADE, (255, 255, 255), .25))
+        d.line((cx - 5, ly + 6, cx + 5, ly + 6), fill=BULB)
+        lamp_glow(light, cx, ly + 7, 44 if theme == "dark" else 24)
         x = cx - FRAME_W // 2
         # Frame with a bevel: light top-left, dark bottom-right, a dark inner lip.
-        d.rectangle((x, FRAME_Y, x + FRAME_W - 1, FRAME_Y + FRAME_H - 1), fill=wood)
-        d.line((x, FRAME_Y, x + FRAME_W - 1, FRAME_Y), fill=wood_hi)
-        d.line((x, FRAME_Y, x, FRAME_Y + FRAME_H - 1), fill=wood_hi)
-        d.line((x + 1, FRAME_Y + FRAME_H - 1, x + FRAME_W - 1, FRAME_Y + FRAME_H - 1), fill=wood_lo)
-        d.line((x + FRAME_W - 1, FRAME_Y + 1, x + FRAME_W - 1, FRAME_Y + FRAME_H - 1), fill=wood_lo)
-        d.rectangle((x + BORDER - 1, FRAME_Y + BORDER - 1, x + FRAME_W - BORDER, FRAME_Y + FRAME_H - BORDER), fill=wood_lo)
+        d.rectangle((x, fy, x + FRAME_W - 1, fy + FRAME_H - 1), fill=wood)
+        d.line((x, fy, x + FRAME_W - 1, fy), fill=wood_hi)
+        d.line((x, fy, x, fy + FRAME_H - 1), fill=wood_hi)
+        d.line((x + 1, fy + FRAME_H - 1, x + FRAME_W - 1, fy + FRAME_H - 1), fill=wood_lo)
+        d.line((x + FRAME_W - 1, fy + 1, x + FRAME_W - 1, fy + FRAME_H - 1), fill=wood_lo)
+        d.rectangle((x + BORDER - 1, fy + BORDER - 1, x + FRAME_W - BORDER, fy + FRAME_H - BORDER), fill=wood_lo)
         # A soft shadow on the wall under the frame.
-        d.line((x + 2, FRAME_Y + FRAME_H, x + FRAME_W + 1, FRAME_Y + FRAME_H), fill=mix(glow, (0, 0, 0), .25))
-        d.line((x + FRAME_W, FRAME_Y + 2, x + FRAME_W, FRAME_Y + FRAME_H), fill=mix(glow, (0, 0, 0), .25))
-        y = FRAME_Y + FRAME_H + 5
-        nameplate(img, d, cx, y, title, L)
+        d.line((x + 2, fy + FRAME_H, x + FRAME_W + 1, fy + FRAME_H), fill=mix(glow, (0, 0, 0), .25))
+        d.line((x + FRAME_W, fy + 2, x + FRAME_W, fy + FRAME_H), fill=mix(glow, (0, 0, 0), .25))
+        nameplate(img, d, cx, L["plate_y"], title, L, theme)
         if L["descriptions"]:
-            pixelfont.draw(img, line, cx - pixelfont.width(line) // 2, y + 14, muted)
+            th = nameplate_size(title, 1)[1]
+            pixelfont.draw(img, line, cx - pixelfont.width(line) // 2, L["plate_y"] + th + 5, muted)
     lit = ImageChops.screen(img.convert("RGB"), light)
     return lit.convert("RGBA")
 
 
+def panels():
+    """(left, width, tools) of each group's panel, in the order of SHORT."""
+    groups = []
+    for g in range(len(SHORT)):
+        members = [i for i, tool in enumerate(TOOLS) if tool[0] == g]
+        groups.append((max(PANEL_MIN, len(members) * (CART_W + CART_GAP) - CART_GAP + 12), members))
+    x = (W - sum(w for w, _ in groups) - PANEL_GAP * (len(groups) - 1)) // 2
+    out = []
+    for w, members in groups:
+        out.append((x, w, members))
+        x += w + PANEL_GAP
+    return out
+
+
+def cartridge(img, d, x, y, plank_y, g, make, page):
+    """A game cartridge standing on the ledge, its icon on the label."""
+    body = CART[g]
+    dark, light = mix(body, (0, 0, 0), .35), mix(body, (255, 255, 255), .25)
+    d.rectangle((x, y, x + CART_W - 1, plank_y - 1), fill=body)
+    d.line((x, y, x + CART_W - 1, y), fill=light)
+    d.line((x, y, x, plank_y - 1), fill=light)
+    d.line((x + CART_W - 1, y + 1, x + CART_W - 1, plank_y - 1), fill=dark)
+    for gx in range(x + 4, x + 18, 3):  # grip ridges
+        d.line((gx, y + 2, gx, y + 4), fill=dark)
+    d.rectangle((x + 2, y + 7, x + 19, y + 25), fill=page)
+    img.alpha_composite(make, (x + 3, y + 9))
+
+
 def shelf(img, theme, sel, lift, L):
-    """Cartridges on a wall shelf; the selected one is pulled up and named."""
+    """The tech stack: a heading, then a panel per group with its cartridges; the selected one is
+    pulled up and its name pops up under the panel."""
     t = B.THEMES[theme]
-    _, glow, _, muted, edge, _, accent = colors("window", theme)
+    base, glow, _, muted, edge, _, accent = colors("window", theme)
     wood, wood_hi, wood_lo = WOOD[theme]
-    cart_y, plank_y, k = L["cart_y"], L["plank_y"], L["text"]
+    k = L["text"]
+    heading(img, "TECH STACK", "code-box", L["stack_heading"], k, theme)
     d = ImageDraw.Draw(img)
-    total = 18 * 22 + 17 * 2 + 4 * 6
-    x = (W - total) // 2
-    spots = []
-    for i, (g, name, make) in enumerate(TOOLS):
-        if i and g != TOOLS[i - 1][0]:
-            x += 6
-        body = CART[g]
-        dark, light = mix(body, (0, 0, 0), .35), mix(body, (255, 255, 255), .25)
-        y = cart_y - (lift if i == sel else 0)
-        d.rectangle((x, y, x + 21, plank_y - 1), fill=body)
-        d.line((x, y, x + 21, y), fill=light)
-        d.line((x, y, x, plank_y - 1), fill=light)
-        d.line((x + 21, y + 1, x + 21, plank_y - 1), fill=dark)
-        for gx in range(x + 4, x + 18, 3):  # grip ridges
-            d.line((gx, y + 2, gx, y + 4), fill=dark)
-        d.rectangle((x + 2, y + 7, x + 19, y + 25), fill=t["page"])
-        img.alpha_composite(make(t), (x + 3, y + 9))
-        spots.append(x)
-        x += 24
-    # The plank and the group captions under it.
-    d.rectangle((4, plank_y, W - 5, plank_y + 3), fill=wood)
-    d.line((4, plank_y, W - 5, plank_y), fill=wood_hi)
-    d.line((4, plank_y + 3, W - 5, plank_y + 3), fill=wood_lo)
-    for g, word in enumerate(SHORT):
-        members = [spots[i] for i, tool in enumerate(TOOLS) if tool[0] == g]
-        mid = (members[0] + members[-1] + 22) // 2
-        pixelfont.draw(img, word, mid - pixelfont.width(word) // 2, plank_y + 6,
-                       accent if g == TOOLS[sel][0] else muted)
+    py, ph = L["panel_y"], PANEL_H
+    fill = mix(glow, base, .4)
+    spots = {}
+    for g, (px, pw, members) in enumerate(panels()):
+        on = TOOLS[sel][0] == g
+        d.rounded_rectangle((px, py, px + pw - 1, py + ph - 1), radius=3, fill=fill,
+                            outline=mix(edge, accent, .55) if on else edge)
+        # Caption: icon and spaced caps, centred, over a thin divider.
+        color = accent if on else muted
+        mark = icon(GROUP_ICONS[g], color)
+        tw = mark.width + 4 + pixelfont.spaced_width(SHORT[g])
+        tx = px + (pw - tw) // 2
+        img.alpha_composite(mark, (tx, py + 4))
+        pixelfont.draw_spaced(img, SHORT[g], tx + mark.width + 4, py + 4, color)
+        d.line((px + 3, py + 14, px + pw - 4, py + 14), fill=mix(fill, edge, .7))
+        # The cartridges on a little wooden ledge.
+        x = px + (pw - (len(members) * (CART_W + CART_GAP) - CART_GAP)) // 2
+        for i in members:
+            _, _, make = TOOLS[i]
+            y = L["cart_y"] - (lift if i == sel else 0)
+            cartridge(img, d, x, y, L["plank_y"], g, make(t), t["page"])
+            spots[i] = x
+            x += CART_W + CART_GAP
+        d.rectangle((px + 3, L["plank_y"], px + pw - 4, L["plank_y"] + 2), fill=wood)
+        d.line((px + 3, L["plank_y"], px + pw - 4, L["plank_y"]), fill=wood_hi)
+        d.line((px + 3, L["plank_y"] + 2, px + pw - 4, L["plank_y"] + 2), fill=wood_lo)
     if lift == 4:
         label = TOOLS[sel][1].lower()
-        mid = spots[sel] + 11
+        mid = spots[sel] + CART_W // 2
         tw = pixelfont.width(label) * k + 8 * k
-        tx = max(2, min(W - tw - 2, mid - tw // 2))
-        box_h = 7 * k + 4 * k
-        top = cart_y - lift - box_h - 3
-        d.rectangle((tx, top, tx + tw - 1, top + box_h - 1), fill=t["ink"])
-        d.line((mid - 1, top + box_h, mid + 1, top + box_h), fill=t["ink"])
+        tx = max(4, min(W - tw - 4, mid - tw // 2))
+        top = L["tip_y"]
+        d.rectangle((tx, top, tx + tw - 1, top + 11 * k - 1), fill=t["ink"])
+        d.line((mid - 1, top - 1, mid + 1, top - 1), fill=t["ink"])
+        d.point((mid, top - 2), fill=t["ink"])
         pixelfont.draw_scaled(img, label, tx + 4 * k, top + 2 * k, t["page"], k)
 
 
@@ -212,7 +348,7 @@ def render(theme, phase, sel, lift, top, L, scale, card=True):
     inner_w, inner_h = FRAME_W - 2 * BORDER, FRAME_H - 2 * BORDER + 1
     for cx, (_, _, source, box, letterbox) in zip(painting_spots(), PROJECTS):
         shot = picture(source, box, letterbox, (inner_w * scale, inner_h * scale))
-        image.paste(shot, ((cx - FRAME_W // 2 + BORDER) * scale, (FRAME_Y + BORDER) * scale))
+        image.paste(shot, ((cx - FRAME_W // 2 + BORDER) * scale, (L["frame_y"] + BORDER) * scale))
     return image
 
 

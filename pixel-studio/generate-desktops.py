@@ -107,16 +107,20 @@ def pixel_cat(pose,coat,phase,face_right=True):
     return image if face_right else image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
 
 
-def rainy_room(theme,phase,rain=1):
-    """The room, rainy window and floor shared by every Rainy Window variant."""
+def rainy_room(theme,phase,rain=1,open_wall=False):
+    """The room, rainy window and floor shared by every Rainy Window variant.
+
+    open_wall=True leaves out the room's box and floor, so the scene sits straight on the backdrop,
+    and splits the window into three panes."""
     base,glow,_,_,edge,_,accent=colors("window",theme)
     dusk=rgb("#213647") if theme=="dark" else rgb("#91aec0")
     snow_glow=rgb("#d8e6e2") if theme=="dark" else rgb("#e3f7f0")
     scene=Image.new("RGBA",(222,136))
     d=ImageDraw.Draw(scene)
-    d.polygon(((15,14),(191,14),(207,26),(207,106),(188,121),(30,121),(15,111)),fill=glow)
-    d.line(((28,18),(189,18),(203,29),(203,102)),fill=edge)
-    d.line(((19,38),(19,108),(31,117),(186,117)),fill=edge)
+    if not open_wall:
+        d.polygon(((15,14),(191,14),(207,26),(207,106),(188,121),(30,121),(15,111)),fill=glow)
+        d.line(((28,18),(189,18),(203,29),(203,102)),fill=edge)
+        d.line(((19,38),(19,108),(31,117),(186,117)),fill=edge)
 
     # Grand pixel window with a clipped, repeating rain field.
     frame=(29,77,145,27)
@@ -137,12 +141,14 @@ def rainy_room(theme,phase,rain=1):
         d.line((x,y,max(30,x-2),min(77,y+length)),fill=tint)
         if length>6 and x<142:
             d.point((x+1,y),fill=mix(dusk,snow_glow,.48))
-    d.line((87,27,87,77),fill=edge,width=2)
+    for x in ((67,106) if open_wall else (87,)):
+        d.line((x,27,x,77),fill=edge,width=2)
     d.line((29,52,145,52),fill=edge)
     d.line((26,80,150,80),fill=accent)
     d.rectangle((24,82,151,84),fill=mix(glow,edge,.49))
-    for x in range(27,195,18):
-        d.line((x,113,x+6,115),fill=mix(glow,edge,.72))
+    if not open_wall:
+        for x in range(27,195,18):
+            d.line((x,113,x+6,115),fill=mix(glow,edge,.72))
     return scene
 
 

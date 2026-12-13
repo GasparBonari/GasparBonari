@@ -69,6 +69,7 @@ _RAW = {
     "_": "..... ..... ..... ..... ..... ..... #####",
     "+": "..... ..... ..#.. .###. ..#.. ..... .....",
     ">": "#... .#.. ..#. ...# ..#. .#.. #...",
+    "<": "...# ..#. .#.. #... .#.. ..#. ...#",
     "$": "..#.. .#### #.#.. .###. ..#.# ####. ..#..",
     "~": "..... ..... .#... #.#.# ...#. ..... .....",
     "&": ".##.. #..#. #.#.. .#... #.#.# #..#. .##.#",
@@ -110,3 +111,15 @@ def draw_scaled(img, text, x, y, color, scale, bold=False):
     tile = tile.resize((tile.width * scale, tile.height * scale), Image.Resampling.NEAREST)
     img.paste(tile, (x, y), tile)
     return x + tile.width
+
+
+def spaced_width(text, scale=1, extra=1):
+    """Width of draw_spaced(): every gap between letters widened by `extra` font pixels."""
+    return (width(text) + extra * (len(text) - 1)) * scale if text else 0
+
+
+def draw_spaced(img, text, x, y, color, scale=1, extra=1):
+    """draw_scaled() with wider letter spacing, for the small caps headings. Returns the right edge."""
+    for ch in text:
+        x = draw_scaled(img, ch, x, y, color, scale) + (1 + extra) * scale
+    return x - (1 + extra) * scale

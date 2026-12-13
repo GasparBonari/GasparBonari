@@ -20,7 +20,6 @@ ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "assets" / "profile"
 SCALE = 2                      # screen pixels per art pixel in the room (4× would be ~6.5 MB per image)
 FRAMES, FRAME_MS = room.FRAMES, room.FRAME_MS          # 192 × 90ms: the room loops once, the banner twice
-BLINK = 6                      # frames per cursor blink (540ms)
 
 PORTFOLIO = "https://gasparbonari.netlify.app/"
 LINKEDIN = "https://www.linkedin.com/in/gaspar-bonari/"
@@ -29,59 +28,77 @@ TITLES = {PORTFOLIO: "Portfolio ↗ gasparbonari.netlify.app", LINKEDIN: "Linked
           REPO + "A-world-of-my-own": "A World of My Own on GitHub ↗",
           REPO + "SURFBIT": "SURFBIT on GitHub ↗", REPO + "ExoAstroverse": "ExoAstroverse on GitHub ↗"}  # hover tooltips
 
-# Rows of the README from top to bottom. Bottom and right edges are (desktop, phone) pixel pairs.
-# Each piece is (name, right edge, link, alt text). Keep rows tall enough for GitHub's 24px line box.
-FULL_WIDTH = (banner.W, banner.W)
-ROWS = [
-    (tuple(banner.LAYOUTS[layout]["scene_cut"] for layout in ("desktop", "phone")), [
-        ("top", FULL_WIDTH, None,
-         "Gaspar Bonari, Senior Full-Stack Developer, Remote. "
-         "Pixel art: Gaspar sits at a laptop by a rainy window, waves, then glances at a grey cat "
-         "on the sill as a heart appears."),
-    ]),
-    ((204, 262), [
-        ("portfolio-left", (50, 38), None, ""),
-        ("portfolio", (302, 444), PORTFOLIO, "Portfolio"),
-        # The character, cat and heart play together in this piece.
-        ("portfolio-right", FULL_WIDTH, None, ""),
-    ]),
-    ((292, 360), [
-        ("linkedin-left", (78, 84), None, ""),
-        ("linkedin", (290, 424), LINKEDIN, "LinkedIn"),
-        ("linkedin-right", FULL_WIDTH, None, ""),
-    ]),
-    ((550, 658), [
-        ("wall-left", (44, 44), None, ""),
-        ("project-1", (308, 308), REPO + "A-world-of-my-own",
-         "A World of My Own: an explorable 3D pixel-art portfolio. A framed painting of a pixel-art "
-         "island with a snowy summit, forest and turquoise shallows."),
-        ("wall-between-1", (380, 380), None, ""),
-        ("project-2", (644, 644), REPO + "SURFBIT",
-         "SURFBIT: a pixel-art surf shop with an explorable beach town. A framed painting of the beach "
-         "town plaza in front of the SURFBIT surf shop."),
-        ("wall-between-2", (716, 700), None, ""),
-        ("project-3", (980, 996), REPO + "ExoAstroverse",
-         "ExoAstroverse: an interactive 3D solar system with time and camera controls. A framed "
-         "painting of a 3D planet in space beside its information panels."),
-        ("wall-right", FULL_WIDTH, None, ""),
-    ]),
-    ((None, None), [
-        ("room", FULL_WIDTH, None,
-         "The stack, as game cartridges on a shelf below the paintings: JavaScript, TypeScript, Python "
-         "and HTML/CSS; React, Next.js, Vue.js, React Native, Tailwind and Three.js; Node.js, Express "
-         "and MongoDB; Jest and Cypress; Docker, Nginx and Git. One at a time a cartridge slides out and "
-         "shows its name. Below, the room after hours: the cat sleeps on the rainy windowsill, the "
-         "laptop is closed, and a surfboard, a snowboard, a suitcase and a TV with a game wait across "
-         "the room."),
-    ]),
+# The README, row by row from the top: (bottom, pieces), each piece (name, right edge, link, alt).
+# Bottoms and right edges are (desktop, phone) pixel pairs, taken from where the banner's buttons
+# and the room's paintings are drawn, so the links stay on them. Rows have to stay taller than
+# GitHub's 24px line box at the narrowest width each layout is shown at.
+LAYOUTS = ("desktop", "phone")
+PROJECT_ALTS = [
+    "A World of My Own: an explorable 3D pixel-art portfolio. A framed painting of a pixel-art "
+    "island with a snowy summit, forest and turquoise shallows.",
+    "SURFBIT: a pixel-art surf shop with an explorable beach town. A framed painting of the beach "
+    "town plaza in front of the SURFBIT surf shop.",
+    "ExoAstroverse: an interactive 3D solar system with time and camera controls. A framed "
+    "painting of a 3D planet in space beside its information panels.",
 ]
+PROJECT_LINKS = [REPO + "A-world-of-my-own", REPO + "SURFBIT", REPO + "ExoAstroverse"]
+
+
+def rows():
+    def pair(f):
+        return tuple(f(layout) for layout in LAYOUTS)
+
+    def room_y(key):
+        return pair(lambda layout: banner.LAYOUTS[layout]["h"] + room.geometry(layout)[key] * SCALE)
+
+    full = (banner.W, banner.W)
+    out = [(pair(lambda layout: banner.LAYOUTS[layout]["scene_cut"]), [
+        ("top", full, None,
+         "Gaspar Bonari, Senior Full-Stack Developer, Remote. Pixel art: Gaspar sits at a laptop by a "
+         "rainy window, beside a shelf of books with a glowing lantern under a hanging plant. He waves, then glances at a grey cat on the sill as a heart appears."),
+    ])]
+    # One row per button; a row ends halfway to the next button, the last at the banner's foot.
+    for i, (name, label) in enumerate(banner.LINKS):
+        def bottom(layout, i=i):
+            boxes = banner.buttons(layout)
+            if i + 1 < len(boxes):
+                return (boxes[i][3] + boxes[i + 1][1]) // 2
+            return banner.LAYOUTS[layout]["h"]
+        link = (PORTFOLIO, LINKEDIN)[i]
+        out.append((pair(bottom), [
+            (f"{name}-left", pair(lambda layout: banner.buttons(layout)[i][0]), None, ""),
+            (name, pair(lambda layout: banner.buttons(layout)[i][2]), link, label),
+            # The character, cat and heart play in the Portfolio row.
+            (f"{name}-right", full, None, ""),
+        ]))
+    out.append((room_y("projects"), [("projects-heading", full, None, "Selected projects")]))
+    extents = pair(lambda layout: [(a * SCALE, b * SCALE) for a, b in room.painting_extents(room.geometry(layout))])
+    pieces = []
+    for i, (link, alt) in enumerate(zip(PROJECT_LINKS, PROJECT_ALTS)):
+        wall = "wall-left" if i == 0 else f"wall-between-{i}"
+        pieces.append((wall, (extents[0][i][0], extents[1][i][0]), None, ""))
+        pieces.append((f"project-{i + 1}", (extents[0][i][1], extents[1][i][1]), link, alt))
+    pieces.append(("wall-right", full, None, ""))
+    out.append((room_y("projects_end"), pieces))
+    out.append(((None, None), [
+        ("room", full, None,
+         "Tech stack, as game cartridges in five panels: languages (JavaScript, TypeScript, Python, "
+         "HTML/CSS), frontend (React, Next.js, Vue.js, React Native, Tailwind, Three.js), backend "
+         "(Node.js, Express, MongoDB), testing (Jest, Cypress) and devops (Docker, Nginx, Git). One at a "
+         "time a cartridge slides out and shows its name. Below, the room after hours: the cat sleeps "
+         "on the rainy windowsill, the laptop is closed, and a surfboard, a snowboard, a suitcase and a "
+         "TV with a game wait across the room."),
+    ]))
+    return out
+
+
+ROWS = rows()
 
 
 def frame(theme, layout, i, top, L):
     """One frame: the banner (drawn at 2 screen pixels per art pixel, so scaled by SCALE/2) directly
-    above the room, framed as one card with a trim line where they meet."""
-    head = banner.banner(theme, (i % banner.FRAMES) / banner.FRAMES, layout,
-                         cursor=(i // BLINK) % 2 == 0, card=False)
+    above the room, framed as one card with an inset trim line where they meet."""
+    head = banner.banner(theme, (i % banner.FRAMES) / banner.FRAMES, layout, card=False)
     head = head.resize((head.width * SCALE // 2, head.height * SCALE // 2), Image.Resampling.NEAREST)
     sel, lift = room.selector(i)
     body = room.render(theme, (i % 64) / 64, sel, lift, top, L, SCALE, card=False)
@@ -92,7 +109,7 @@ def frame(theme, layout, i, top, L):
     edge = banner.D.colors("window", theme)[4]
     radius, line = 17 * SCALE // 2, SCALE // 2
     d = ImageDraw.Draw(out)
-    d.rectangle((0, head.height - SCALE // 2, w - 1, head.height + SCALE // 2 - 1), fill=edge)   # the trim
+    d.rectangle((24, head.height - SCALE // 2, w - 25, head.height + SCALE // 2 - 1), fill=edge)   # the trim
     mask = Image.new("L", (w, h))
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, w - 1, h - 1), radius=radius, fill=255)
     out.putalpha(mask)

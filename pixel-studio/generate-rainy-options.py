@@ -510,7 +510,7 @@ def turn_head(frame, shift):
 def option_laptop(theme, phase):
     base, glow, _, _, edge, _, accent = colors("window", theme)
     mint = rgb("#8cddc6") if theme == "dark" else rgb("#2f7f6c")
-    scene = rainy_room(theme, phase, rain=2)
+    scene = rainy_room(theme, phase, rain=2, open_wall=True)
     d = ImageDraw.Draw(scene)
     # Timeline: sit at the laptop → wave → glance at the cat with a heart.
     cat(d, 50, 63, phase, theme, slow_blink=ease(phase, .66, .76, .04))
@@ -538,8 +538,14 @@ def option_laptop(theme, phase):
     d.line((76, 84, 198, 84), fill=mix(desk_top, glow, .5))
     d.rectangle((66, 95, 206, 99), fill=mix(glow, edge, .5))
     d.line((66, 95, 206, 95), fill=accent)
-    d.rectangle((72, 100, 77, 111), fill=edge)
-    d.rectangle((195, 100, 200, 111), fill=edge)
+    # Legs down to the floor, and a drawer unit under the right end.
+    d.rectangle((72, 100, 77, 135), fill=edge)
+    cabinet, lip = mix(glow, edge, .62), mix(glow, edge, .85)
+    d.rectangle((168, 100, 200, 135), fill=cabinet, outline=edge)
+    for y in (100, 112, 124):
+        d.line((169, y + 11, 199, y + 11), fill=edge)
+        d.line((169, y + 1, 199, y + 1), fill=lip)
+        d.rectangle((182, y + 5, 186, y + 6), fill=accent)
 
     # Laptop seen from behind: lid with stickers, base and screen light.
     pal = laptop_palette(theme)
