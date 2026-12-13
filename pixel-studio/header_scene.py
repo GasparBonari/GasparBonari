@@ -47,36 +47,130 @@ SKYLINE = [(68, 64, 9), (77, 58, 11), (88, 68, 8), (96, 54, 12), (108, 62, 9), (
            (129, 57, 12), (141, 66, 10), (151, 60, 9), (160, 52, 13), (173, 64, 9), (182, 58, 12),
            (194, 67, 8), (202, 55, 11), (213, 62, 12)]
 
-WAVE_PAINTING = """
-KKKKKKKKKKKKKKKKKKKKKKKK
-KffffffffffffffffffffffK
-KfssssssssssssssssssssfK
-KfssssssssssssssSSssssfK
-KfsssssssssssssSSSSsssfK
-KfsssssssssssssSSSSsssfK
-KfssssssssssssssSSssssfK
-KfssssssssssssssssssssfK
-KfssssssWWWWssssssssssfK
-KfssssWWbbbbWWssssssssfK
-KfsssWbbBBBBbbWsssssssfK
-KfssWbBBnnnnBBbWssssssfK
-KfssWbBnsssssnBbWsssssfK
-KfsWbBnsssssssWBbsssssfK
-KfsWbBnssssssWsWbssmssfK
-KfWbBnsssssssssssssmmmfK
-KfWbBnsssssssssssmmmmmfK
-KfWbBBsssssssssmmWmmmmfK
-KfbBBBnsssssssbbbbbbbbfK
-KfBBBBBnssssbbBBBBbbBBfK
-KfBBBBBBbWbbBBBBBBBBBBfK
-KfnBBBBBBBBBBBBnnBBBBnfK
-KfnnBBBBBBBnnnBBBBBnnnfK
-KfnnnnBBBBnnnnnnBBnnnnfK
-KfnnnnnnnnnnnnnnnnnnnnfK
-KfnnnnnnnnnnnnnnnnnnnnfK
-KffffffffffffffffffffffK
-KKKKKKKKKKKKKKKKKKKKKKKK
-"""
+PICTURE_W, PICTURE_H = 22, 28
+
+
+def lerp(stops, t):
+    """The colour at t in [0, 1] along a list of (position, colour) stops."""
+    t = min(1., max(0., t))
+    for (p0, c0), (p1, c1) in zip(stops, stops[1:]):
+        if t <= p1:
+            return mix(c0, c1, (t - p0) / (p1 - p0) if p1 > p0 else 0)
+    return stops[-1][1]
+
+
+SKY = [(0, (70, 92, 124)), (.4, (150, 140, 150)), (.75, (240, 160, 104)), (1, (255, 214, 140))]
+SEA = [(0, (52, 96, 112)), (.4, (26, 62, 86)), (1, (12, 30, 50))]
+FACE = [(0, (170, 238, 228)), (.2, (80, 200, 200)), (.55, (30, 126, 146)), (1, (14, 62, 88))]
+HORIZON = .72                   # of the picture's height
+SUN = (.66, .70)
+ASPECT = PICTURE_W / PICTURE_H  # so the curl is round, not stretched
+CURL = (.48 * ASPECT, .50)      # centre of the curl
+INNER, OUTER = .19, .46         # the curl's inside and its back, as distances from CURL
+LIP_END = -.32                  # angle where the lip stops: up is -pi/2, right is 0
+
+
+def noise(x, y):
+    """A repeatable value in [0, 1) for a point: texture for the water and the spray."""
+    return math.modf(math.sin(x * 127.1 + y * 311.7) * 43758.5453)[0] % 1
+
+
+def picture_colour(u, v):
+    """Colour of the wave picture at (u, v), both in [0, 1] from the top left: a wave rising on the left,
+    curling over the top and breaking into spray at the upper right, open on the right to the sunset."""
+    # Behind: the sunset sky with warm clouds, the sun on the horizon, the sea and the sun's path.
+    sun = math.hypot((u - SUN[0]) * ASPECT, v - SUN[1])
+    if v < HORIZON:
+        colour = lerp(SKY, v / HORIZON)
+        for cy, cx, w, tint in ((.18, .86, .20, (236, 150, 110)), (.30, .80, .16, (244, 170, 116)),
+                                (.42, .90, .14, (250, 186, 120))):
+            if abs(v - cy) < .025 + .01 * math.sin(u * 30) and abs(u - cx) < w:
+                colour = mix(colour, tint, .55)
+        colour = mix(colour, (255, 228, 168), max(0., 1 - sun / .28) ** 1.5)
+    else:
+        depth = (v - HORIZON) / (1 - HORIZON)
+        colour = lerp(SEA, depth)
+        ray = abs(u - SUN[0]) < .03 + depth * .3 and math.sin(v * 140 + u * 20) > .75
+        if ray:
+            colour = mix(colour, (252, 206, 136), .85 - depth * .4)
+        elif noise(round(u * 44), round(v * 56)) > .9:
+            colour = mix(colour, (110, 170, 186), .5)
+    if sun < .06:
+        colour = mix((255, 250, 220), colour, (sun / .06) ** 2)
+    # The wave, laid out around the curl: covering the left and the top, the lip thinning to its end.
+    x, y = u * ASPECT - CURL[0], v - CURL[1]
+    r = math.hypot(x, y)
+    angle = math.atan2(y, x)                                # -pi/2 up, 0 right, pi/2 down
+    sweep = angle if angle <= LIP_END else angle - 2 * math.pi   # from the lip end back round
+    if sweep < -math.pi / 2:                                # left and lower left: full thickness
+        outer = OUTER
+    else:                                                   # top right: the lip thins toward its end
+        t = (sweep + math.pi / 2) / (LIP_END + math.pi / 2)
+        outer = OUTER + (INNER + .025 - OUTER) * t ** .8
+    covered = sweep >= -2 * math.pi + math.pi / 2 - .05 and INNER < r < outer and v < HORIZON + .06
+    # Spray: droplets flung off the lip's end and off the crest.
+    near_end = LIP_END - .1 < angle < LIP_END + .9 and INNER - .04 < r < INNER + .12
+    crest = outer <= r < outer + .05 and -2.6 < angle < LIP_END
+    if (near_end and not covered) or crest:
+        fall = (angle - LIP_END) / .9 if near_end else 0
+        if noise(round(u * 66), round(v * 84)) > (.55 + .4 * fall if near_end else .75):
+            return mix(colour, (236, 248, 246), .85)
+        return colour
+    if not covered:
+        return colour
+    depth = (r - INNER) / (OUTER - INNER)
+    water = lerp(FACE, depth)
+    if math.sin(r * 70 + angle * 2) > .7:                   # streaks following the curl
+        water = mix(water, (200, 246, 240), .25)
+    fleck = noise(round(u * 44), round(v * 56))
+    if fleck > .72:                                         # warm sunset flecks on the face
+        water = mix(water, (236, 158, 92), .55)
+    elif fleck < .12:
+        water = mix(water, (230, 246, 244), .4)
+    if depth < .25:                                         # the sun shining through thin water
+        water = mix(water, (250, 214, 150), .45 * (1 - depth / .25))
+    if outer - r < .04:                                     # white along the crest
+        water = mix(water, (246, 250, 248), .7)
+    if v > HORIZON:                                         # the foot sinks into the sea
+        water = mix(water, colour, (v - HORIZON) / .06)
+    return water
+
+
+def wave_picture():
+    """The wave picture, PICTURE_W × PICTURE_H, each pixel the average of 4×4 samples."""
+    img = Image.new("RGB", (PICTURE_W, PICTURE_H))
+    px = img.load()
+    n = 4
+    for y in range(PICTURE_H):
+        for x in range(PICTURE_W):
+            samples = [picture_colour((x + (i + .5) / n) / PICTURE_W, (y + (j + .5) / n) / PICTURE_H)
+                       for i in range(n) for j in range(n)]
+            px[x, y] = tuple(round(sum(c[k] for c in samples) / len(samples)) for k in range(3))
+    return img
+
+
+WAVE = wave_picture()
+
+
+def wave_painting(img, d, x, y, theme):
+    """The wave picture in a bevelled wooden frame with a cream mat, and its shadow on the wall."""
+    base, glow, *_ = colors("window", theme)
+    w, h = PICTURE_W + 10, PICTURE_H + 10
+    x1, y1 = x + w - 1, y + h - 1
+    wood, wood_hi, wood_lo, wood_dk = (112, 78, 52), (150, 108, 72), (82, 56, 38), (46, 32, 24)
+    d.rectangle((x + 2, y1 + 1, x1 + 1, y1 + 2), fill=mix(glow, (0, 0, 0), .4))     # shadow below
+    d.rectangle((x1 + 1, y + 2, x1 + 2, y1 + 1), fill=mix(glow, (0, 0, 0), .4))     # and to the right
+    d.rectangle((x, y, x1, y1), fill=wood_dk)
+    d.rectangle((x + 1, y + 1, x1 - 1, y1 - 1), fill=wood)
+    d.line((x + 1, y + 1, x1 - 1, y + 1), fill=wood_hi)                             # light from above
+    d.line((x + 1, y + 1, x + 1, y1 - 1), fill=wood_hi)
+    d.line((x + 2, y1 - 1, x1 - 1, y1 - 1), fill=wood_lo)
+    d.line((x1 - 1, y + 2, x1 - 1, y1 - 1), fill=wood_lo)
+    d.rectangle((x + 3, y + 3, x1 - 3, y1 - 3), fill=wood_dk)                       # inner lip
+    d.rectangle((x + 4, y + 4, x1 - 4, y1 - 4), fill=(232, 224, 204))               # the mat
+    img.paste(WAVE, (x + 5, y + 5))
+
+
 
 
 def lid():
@@ -355,10 +449,7 @@ def scene(theme, phase, height=BASE_H):
     light = Image.new("RGB", back.size)
     ld = ImageDraw.Draw(light)
 
-    paint(d, WAVE_PAINTING, 30, 38 + dy, {
-        "K": (54, 38, 30), "f": (98, 70, 48), "s": (196, 186, 162) if dark else (236, 228, 206),
-        "S": (222, 112, 80), "W": (246, 246, 240), "b": (98, 148, 192), "B": (44, 82, 138),
-        "n": (26, 46, 86), "m": (120, 136, 158)})
+    wave_painting(back, d, 28, 33 + dy, theme)
     window(back, d, theme, phase, dy)
     right_wall(back, d, theme, phase, dy)
     chair, chair_hi = (40, 36, 50), (70, 64, 84)
